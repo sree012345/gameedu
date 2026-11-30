@@ -1,24 +1,32 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:game_edu/core/routes/router_path.dart';
+import 'package:game_edu/student_module/classes/models/class_item.dart';
+import 'package:game_edu/student_module/events/models/event_item.dart';
 import '../models/dashboard_user.dart';
 import '../services/dashboard_service.dart';
+import '../services/home_service.dart';
 part 'dashboard_event.dart';
 part 'dashboard_state.dart';
 
 /// Drives the dashboard, bottom navigation and the left menu.
 class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
-  DashboardBloc({required DashboardService service})
-    : _service = service,
-      super(const DashboardState()) {
+  DashboardBloc({
+    required DashboardService service,
+    required HomeService homeService,
+  })  : _service = service,
+        _homeService = homeService,
+        super(const DashboardState()) {
     on<DashboardStarted>(_onStarted);
     on<DashboardTabChanged>(_onTabChanged);
     on<DashboardMenuSelected>(_onMenuSelected);
     on<DashboardRouteRequested>((e, emit) => _go(emit, e.route));
     on<DashboardLogoutConfirmed>(_onLogoutConfirmed);
+    on<DashboardHomeRefreshed>(_onHomeRefreshed);
   }
 
   final DashboardService _service;
+  final HomeService _homeService;
 
   Future<void> _onStarted(
     DashboardStarted event,
@@ -35,9 +43,33 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
         return;
       }
       emit(state.copyWith(status: DashboardStatus.loaded, user: user));
+      add(const DashboardHomeRefreshed());
     } catch (_) {
       if (emit.isDone) return;
       emit(state.copyWith(status: DashboardStatus.loaded));
+    }
+  }
+
+  Future<void> _onHomeRefreshed(
+    DashboardHomeRefreshed event,
+    Emitter<DashboardState> emit,
+  ) async {
+    emit(state.copyWith(homeLoading: true));
+    try {
+      final college = state.user?.college ?? '';
+      final results = await Future.wait([
+        _homeService.loadActiveClasses(college),
+        _homeService.loadUpcomingEvents(limit: 2),
+      ]);
+      if (emit.isDone) return;
+      emit(state.copyWith(
+        activeClasses: results[0] as List<ClassItem>,
+        upcomingEvents: results[1] as List<EventItem>,
+        homeLoading: false,
+      ));
+    } catch (_) {
+      if (emit.isDone) return;
+      emit(state.copyWith(homeLoading: false));
     }
   }
 
@@ -61,17 +93,14 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
       case DashboardMenu.profile:
         emit(state.copyWith(tabIndex: DashboardTab.profile));
       // Everything else opens its own screen
-   
       case DashboardMenu.myLearning:
         _go(emit, RouterPath.myLearning);
       case DashboardMenu.chat:
-          emit(state.copyWith(tabIndex: DashboardTab.community));
+        emit(state.copyWith(tabIndex: DashboardTab.community));
       case DashboardMenu.faq:
         _go(emit, RouterPath.faq);
       case DashboardMenu.contactUs:
         _go(emit, RouterPath.contactUs);
-       
-        
     }
   }
 

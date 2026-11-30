@@ -86,97 +86,83 @@ class _ContactViewState extends State<_ContactView> {
                 onBack: () => Navigator.of(context).maybePop(),
               ),
               Expanded(
-                child: Stack(
-                  children: [
-                    // soft waves at the bottom
-                    const Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: 0,
-                      height: 230,
-                      child: IgnorePointer(
-                        child: CustomPaint(painter: _WavesPainter()),
+                child: SingleChildScrollView(
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: EdgeInsets.fromLTRB(20, 40, 20, 24 + bottom),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 76,
+                          height: 76,
+                          decoration: const BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: AppPalette.primaryBlue,
+                          ),
+                          child: const Icon(
+                            Icons.mail_outline_rounded,
+                            size: 38,
+                            color: AppPalette.white,
+                          ),
+                        ),
                       ),
-                    ),
-                    SingleChildScrollView(
-                      keyboardDismissBehavior:
-                          ScrollViewKeyboardDismissBehavior.onDrag,
-                      padding: EdgeInsets.fromLTRB(20, 40, 20, 24 + bottom),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Center(
-                            child: Container(
-                              width: 76,
-                              height: 76,
-                              decoration: const BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: AppPalette.primaryBlue,
-                              ),
-                              child: const Icon(
-                                Icons.mail_outline_rounded,
-                                size: 38,
-                                color: AppPalette.white,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 20),
-                          const Text(
-                            'How can we help?',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 34,
-                              height: 1.1,
-                              fontWeight: FontWeight.w800,
-                              color: AppPalette.authTextPrimaryColor,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          const Text(
-                            'Have a question? Send us a message.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 17,
-                              color: AppPalette.authTextPrimaryColor,
-                            ),
-                          ),
-                          const SizedBox(height: 34),
-                          const _Label('Subject'),
-                          const SizedBox(height: 8),
-                          _Field(
-                            controller: _subject,
-                            hint: 'Enter subject',
-                            error: state.subjectError,
-                            enabled: !state.sending,
-                            maxLength: 150,
-                            textInputAction: TextInputAction.next,
-                            onChanged: (_) => context.read<ContactBloc>().add(
-                              const ContactSubjectChanged(),
-                            ),
-                          ),
-                          const SizedBox(height: 22),
-                          const _Label('Message'),
-                          const SizedBox(height: 8),
-                          _Field(
-                            controller: _message,
-                            hint: 'Write your message',
-                            error: state.messageError,
-                            enabled: !state.sending,
-                            maxLength: 2000,
-                            minLines: 6,
-                            maxLines: 10,
-                            keyboardType: TextInputType.multiline,
-                            textInputAction: TextInputAction.newline,
-                            onChanged: (_) => context.read<ContactBloc>().add(
-                              const ContactMessageChanged(),
-                            ),
-                          ),
-                          const SizedBox(height: 26),
-                          MediumButton( text: 'Send Message', onPressed:_send),
-                        ],
+                      const SizedBox(height: 20),
+                      const Text(
+                        'How can we help?',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 34,
+                          height: 1.1,
+                          fontWeight: FontWeight.w800,
+                          color: AppPalette.authTextPrimaryColor,
+                        ),
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Have a question? Send us a message.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 17,
+                          color: AppPalette.authTextPrimaryColor,
+                        ),
+                      ),
+                      const SizedBox(height: 34),
+                      const _Label('Subject'),
+                      const SizedBox(height: 8),
+                      _Field(
+                        controller: _subject,
+                        hint: 'Enter subject',
+                        error: state.subjectError,
+                        enabled: !state.sending,
+                        maxLength: 150,
+                        textInputAction: TextInputAction.next,
+                        onChanged: (_) => context.read<ContactBloc>().add(
+                          const ContactSubjectChanged(),
+                        ),
+                      ),
+                      const SizedBox(height: 22),
+                      const _Label('Message'),
+                      const SizedBox(height: 8),
+                      _Field(
+                        controller: _message,
+                        hint: 'Write your message',
+                        error: state.messageError,
+                        enabled: !state.sending,
+                        maxLength: 2000,
+                        minLines: 6,
+                        maxLines: 10,
+                        keyboardType: TextInputType.multiline,
+                        textInputAction: TextInputAction.newline,
+                        onChanged: (_) => context.read<ContactBloc>().add(
+                          const ContactMessageChanged(),
+                        ),
+                      ),
+                      const SizedBox(height: 26),
+                      MediumButton( text: 'Send Message', onPressed:_send ,isLoading: state.sending,),
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -232,63 +218,38 @@ class _Field extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final hasError = error != null && error!.isNotEmpty;
 
-    return BaseTextfield(
-      controller: controller,
-      onChanged: onChanged,
-      enabled: enabled,
-      minLines: minLines,
-      maxLines: maxLines,
-      maxLength: maxLength,
-      textInputAction: textInputAction,
-   
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        BaseTextfield(
+          controller: controller,
+          onChanged: onChanged,
+          enabled: enabled,
+          minLines: minLines,
+          hintText: hint,
+          maxLines: maxLines,
+          maxLength: maxLength,
+          keyboardType: keyboardType ??
+              (maxLines > 1 ? TextInputType.multiline : TextInputType.text),
+          textInputAction: textInputAction,
+          // If BaseTextfield has a hint parameter, add it here, e.g.
+          // hintText: hint,
+        ),
+        if (hasError)
+          Padding(
+            padding: const EdgeInsets.only(top: 6, left: 4),
+            child: Text(
+              error!,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: Colors.red,
+              ),
+            ),
+          ),
+      ],
     );
   }
-}
-/// Two soft light-blue hills at the bottom of the page.
-class _WavesPainter extends CustomPainter {
-  const _WavesPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = AppPalette.primaryBlue.withValues(alpha: 0.06)
-      ..style = PaintingStyle.fill;
-
-    // left hill
-    final left = Path()
-      ..moveTo(0, size.height * 0.55)
-      ..quadraticBezierTo(
-        size.width * 0.30,
-        size.height * 0.40,
-        size.width * 0.62,
-        size.height * 0.78,
-      )
-      ..quadraticBezierTo(
-        size.width * 0.72,
-        size.height * 0.92,
-        size.width * 0.80,
-        size.height,
-      )
-      ..lineTo(0, size.height)
-      ..close();
-
-    // right hill
-    final right = Path()
-      ..moveTo(size.width * 0.38, size.height)
-      ..quadraticBezierTo(
-        size.width * 0.62,
-        size.height * 0.45,
-        size.width,
-        size.height * 0.12,
-      )
-      ..lineTo(size.width, size.height)
-      ..close();
-
-    canvas.drawPath(left, paint);
-    canvas.drawPath(right, paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
