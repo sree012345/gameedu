@@ -68,7 +68,7 @@ class DashboardDrawer extends StatelessWidget {
                       DashboardMenu.chat,
                       Icons.chat_bubble_outline_rounded,
                       'Community',
-                      badge: state.unreadChatCount,
+                    
                     ),
                     const _DrawerDivider(),
                     item(

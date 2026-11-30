@@ -1,28 +1,20 @@
 part of 'dashboard_bloc.dart';
 
-enum DashboardStatus {
-  loading,
-  loaded,
-  loggingOut,
+enum DashboardStatus { initial, loading, loaded, loggingOut, loggedOut }
 
-  /// One-shot trigger: go back to the login screen.
-  loggedOut,
-}
-
-/// Items of the left menu.
 enum DashboardMenu {
   home,
   courses,
-  myLearning,
   events,
-  chat,
   profile,
+  myLearning,
+  chat,
   faq,
   contactUs,
 }
 
-/// Bottom navigation indexes.
-abstract final class DashboardTab {
+class DashboardTab {
+  DashboardTab._();
   static const int home = 0;
   static const int courses = 1;
   static const int events = 2;
@@ -31,65 +23,70 @@ abstract final class DashboardTab {
   static const int count = 5;
 }
 
-final class DashboardState extends Equatable {
+class DashboardState extends Equatable {
   const DashboardState({
-    this.status = DashboardStatus.loading,
+    this.status = DashboardStatus.initial,
     this.user,
-    this.tabIndex = DashboardTab.home,
-    this.unreadChatCount = 0,
+    this.tabIndex = 0,
+    this.selectedMenu = DashboardMenu.home,
+    this.unreadCount = 0, // ADD
     this.route,
     this.message,
+    this.activeClasses = const [],
+    this.upcomingEvents = const [],
+    this.homeLoading = false,
   });
 
   final DashboardStatus status;
   final DashboardUser? user;
   final int tabIndex;
-
-  /// Red badge on "Chat" in the left menu (hidden when 0).
-  final int unreadChatCount;
-
-  /// One-shot: named route to open.
+  final DashboardMenu selectedMenu;
+  final int unreadCount; // ADD: unread chat/community messages
   final String? route;
-
-  /// One-shot: snackbar text.
   final String? message;
-
-  /// Which left-menu item is highlighted for the current tab.
-  DashboardMenu? get selectedMenu => switch (tabIndex) {
-    DashboardTab.home => DashboardMenu.home,
-    DashboardTab.courses => DashboardMenu.courses,
-    DashboardTab.events => DashboardMenu.events,
-    DashboardTab.profile => DashboardMenu.profile,
-    _ => null,
-  };
+  final List<ClassItem> activeClasses;
+  final List<EventItem> upcomingEvents;
+  final bool homeLoading;
 
   DashboardState copyWith({
     DashboardStatus? status,
     DashboardUser? user,
     int? tabIndex,
-    int? unreadChatCount,
+    DashboardMenu? selectedMenu,
+    int? unreadCount, // ADD
     String? route,
-    String? message,
     bool clearRoute = false,
+    String? message,
     bool clearMessage = false,
+    List<ClassItem>? activeClasses,
+    List<EventItem>? upcomingEvents,
+    bool? homeLoading,
   }) {
     return DashboardState(
       status: status ?? this.status,
       user: user ?? this.user,
       tabIndex: tabIndex ?? this.tabIndex,
-      unreadChatCount: unreadChatCount ?? this.unreadChatCount,
+      selectedMenu: selectedMenu ?? this.selectedMenu,
+      unreadCount: unreadCount ?? this.unreadCount, // ADD
       route: clearRoute ? null : (route ?? this.route),
       message: clearMessage ? null : (message ?? this.message),
+      activeClasses: activeClasses ?? this.activeClasses,
+      upcomingEvents: upcomingEvents ?? this.upcomingEvents,
+      homeLoading: homeLoading ?? this.homeLoading,
     );
   }
 
   @override
   List<Object?> get props => [
-    status,
-    user,
-    tabIndex,
-    unreadChatCount,
-    route,
-    message,
-  ];
+        status,
+        user,
+        tabIndex,
+        selectedMenu,
+        unreadCount, // ADD
+        route,
+        message,
+        activeClasses,
+        upcomingEvents,
+        homeLoading,
+      ];
 }

@@ -65,9 +65,14 @@ void _initDashboardDependencies() {
     );
   }
 
+ if (!serviceLocator.isRegistered<HomeService>()) {
+    serviceLocator.registerLazySingleton<HomeService>(
+      () => HomeService(),
+    );
+  }
   if (!serviceLocator.isRegistered<DashboardBloc>()) {
     serviceLocator.registerFactory<DashboardBloc>(
-      () => DashboardBloc(service: serviceLocator<DashboardService>()),
+      () => DashboardBloc(service: serviceLocator<DashboardService>(), homeService: serviceLocator<HomeService>()),
     );
   }
 }
