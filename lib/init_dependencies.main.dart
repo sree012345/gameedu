@@ -15,6 +15,7 @@ Future<void> initDependencies() async {
   _initClassesDependencies();
   _initEventsDependencies();
   _initCommunityDependencies();
+  _initNotificationsDependencies();
 }
 
 void _initNetworkconnectivityCubit() {
@@ -193,5 +194,14 @@ void _initCommunityDependencies() {
     serviceLocator.registerFactory<CommunityChatBloc>(
       () => CommunityChatBloc(service: serviceLocator<CommunityFirebaseService>(),),
     );
-  }
-}
+  }}
+    void _initNotificationsDependencies() {
+      if (!serviceLocator.isRegistered<NotificationsService>()) {
+        serviceLocator.registerLazySingleton<NotificationsService>(
+            () => NotificationsService());
+      }
+      if (!serviceLocator.isRegistered<NotificationsBloc>()) {
+        serviceLocator.registerFactory<NotificationsBloc>(
+            () => NotificationsBloc(service: serviceLocator<NotificationsService>()));
+      }
+    }

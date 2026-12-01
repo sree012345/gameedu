@@ -26,4 +26,7 @@ class ServerConfig {
   static String get communityStorageRoot =>
       '${environment.name}_communities';
    static String get supportMessagesCollection => '${environment.name}_support_messages';
+     static String get notificationsCollection =>
+        '${environment.name}_notifications';
+
 }
