@@ -190,6 +190,7 @@ void main() async {
         Locale(LanguageConstants.codeKannada),
       ],
       fallbackLocale: const Locale(LanguageConstants.codeEnglish),
+      
       path: 'assets',
 
       /// Modular localization loader

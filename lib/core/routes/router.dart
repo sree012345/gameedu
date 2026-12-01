@@ -18,6 +18,7 @@ import 'package:game_edu/student_module/create_profile/presentation/create_profi
 import 'package:game_edu/student_module/dashboard/presentation/dashboard_page.dart';
 import 'package:game_edu/student_module/dashboard/presentation/coming_soon_page.dart';
 import 'package:game_edu/student_module/faq/presentation/faq_page.dart';
+import 'package:game_edu/student_module/notifications/presentation/pages/notifications_page.dart';
 import 'package:game_edu/student_module/profile/presentation/edit_profile_page.dart';
 import 'package:game_edu/student_module/profile/presentation/my_profile_page.dart';
 import 'package:game_edu/student_module/splash/presentation/splash_page.dart';
@@ -47,7 +48,6 @@ class AppRouter {
     RouterPath.resources: 'Resources',
     RouterPath.community: 'Community',
     RouterPath.message: 'Chat', // left menu -> Chat
-    RouterPath.notification: 'Notifications', // dashboard bell
   };
 
   /// All application navigation comes through here.
@@ -125,6 +125,9 @@ case RouterPath.editProfile:
 
         return _material(settings, const CreateProfilePage(), name: path);
 
+   // App start: logo, then Login / Create Profile / Dashboard.
+      case RouterPath.notification:
+        return _material(settings, const NotificationsPage(), name: path);
       // Main Game Edu dashboard.
       case RouterPath.home:
         debugPrint('[AppRouter] Opening DashboardPage');
