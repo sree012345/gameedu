@@ -185,6 +185,7 @@ class _Content extends StatelessWidget {
 
     if (visible.isEmpty) {
       return _Message(
+        showClassImage: true,
         icon: state.view == ClassesView.mine
             ? Icons.bookmark_border_rounded
             : Icons.search_off_rounded,
@@ -336,6 +337,7 @@ class _Message extends StatelessWidget {
     required this.title,
     this.subtitle,
     this.isError = false,
+    this.showClassImage = false,
     this.actionLabel,
     this.onAction,
   });
@@ -344,6 +346,7 @@ class _Message extends StatelessWidget {
   final String title;
   final String? subtitle;
   final bool isError;
+  final bool showClassImage;
   final String? actionLabel;
   final VoidCallback? onAction;
 
@@ -355,7 +358,11 @@ class _Message extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
+            if (showClassImage)
+              Image.asset('assets/images/no_class.png', width: 108, height: 108,
+                  excludeFromSemantics: true)
+            else
+              Container(
               width: 84,
               height: 84,
               decoration: BoxDecoration(

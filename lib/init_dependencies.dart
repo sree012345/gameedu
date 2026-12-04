@@ -8,6 +8,8 @@ import 'package:game_edu/student_module/auth/services/firebase_auth_service.dart
 import 'package:game_edu/student_module/classes/bloc/class_detail_bloc.dart';
 import 'package:game_edu/student_module/classes/bloc/classes_bloc.dart';
 import 'package:game_edu/student_module/classes/bloc/lesson_bloc.dart';
+import 'package:game_edu/student_module/classes/bloc/submission_bloc.dart';
+import 'package:game_edu/student_module/classes/services/assignment_submission_service.dart';
 import 'package:game_edu/student_module/classes/services/class_detail_service.dart';
 import 'package:game_edu/student_module/classes/services/classes_service.dart';
 import 'package:game_edu/student_module/community/bloc/community_chat/community_chat_bloc.dart';
