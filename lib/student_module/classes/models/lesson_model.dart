@@ -6,24 +6,31 @@ int _asInt(Object? value, int fallback) {
   return int.tryParse('$value') ?? fallback;
 }
 
-/// Study material of a class (PDF, doc, ppt, xls or any link).
+/// Study material of a class: a file/link, or a text note.
 ///
 /// Stored in the lesson doc as an array field `materials`:
-///   [ { title: "Class notes", url: "https://....pdf", type: "pdf" } ]
+///   [ { title: "Class notes", url: "https://....pdf", type: "pdf" },
+///     { title: "Summary", type: "text", content: "A game loop is..." } ]
 /// `url` can also be a Firebase Storage path or gs:// link.
-/// `type` is optional (pdf | doc | ppt | xls | link). It is guessed from the url.
 class LessonMaterial extends Equatable {
   const LessonMaterial({
     required this.title,
     required this.url,
     required this.type,
+    this.content = '',
   });
 
   final String title;
   final String url;
+
+  /// pdf | doc | ppt | xls | link | text
   final String type;
 
-  bool get isValid => url.trim().isNotEmpty;
+  /// Body of a text note.
+  final String content;
+
+  bool get isText => type == 'text';
+  bool get isValid => isText ? content.isNotEmpty : url.trim().isNotEmpty;
 
   static String _guessType(String url) {
     final path = url.toLowerCase().split('?').first;
@@ -41,30 +48,26 @@ class LessonMaterial extends Equatable {
   factory LessonMaterial.fromMap(Map<String, dynamic> map) {
     final url = (map['url'] ?? '').toString().trim();
     final title = (map['title'] ?? '').toString().trim();
-    final type = (map['type'] ?? '').toString().trim().toLowerCase();
+    final content = (map['content'] ?? '').toString().trim();
+    var type = (map['type'] ?? '').toString().trim().toLowerCase();
+
+    if (type.isEmpty) {
+      type = url.isEmpty && content.isNotEmpty ? 'text' : _guessType(url);
+    }
 
     return LessonMaterial(
       title: title.isEmpty ? 'Study material' : title,
       url: url,
-      type: type.isEmpty ? _guessType(url) : type,
+      type: type,
+      content: content,
     );
   }
 
   @override
-  List<Object?> get props => [title, url, type];
+  List<Object?> get props => [title, url, type, content];
 }
 
 /// One multiple-choice question.
-///
-/// Stored as a document in
-///   `${env}_classes/{classId}/lessons/{lessonId}/questions/{questionId}`
-///   {
-///     question:     "What is a game loop?",
-///     options:      ["Option A", "Option B", "Option C", "Option D"],
-///     correctIndex: 1,      // 0 = first option, 1 = second ...
-///     marks:        1,      // optional, default 1
-///     order:        1,      // optional, for sorting
-///   }
 class AssignmentQuestion extends Equatable {
   const AssignmentQuestion({
     required this.id,
@@ -82,8 +85,6 @@ class AssignmentQuestion extends Equatable {
   final int marks;
   final int order;
 
-  /// A question without text, with fewer than 2 options or with a wrong
-  /// `correctIndex` is skipped (so a student never gets stuck on it).
   bool get isValid =>
       text.trim().isNotEmpty &&
       options.length >= 2 &&
@@ -115,8 +116,7 @@ class AssignmentQuestion extends Equatable {
   List<Object?> get props => [id, text, options, correctIndex, marks, order];
 }
 
-/// What the student scored. Saved inside the progress doc:
-///   assignments.{lessonId} = { score, total, percent, answers, submittedAt }
+/// Quiz score, saved inside the progress doc.
 class AssignmentResult extends Equatable {
   const AssignmentResult({
     required this.score,
@@ -127,8 +127,6 @@ class AssignmentResult extends Equatable {
 
   final int score;
   final int total;
-
-  /// questionId -> selected option index
   final Map<String, int> answers;
   final DateTime? submittedAt;
 
@@ -186,9 +184,7 @@ class AssignmentResult extends Equatable {
   List<Object?> get props => [score, total, answers, submittedAt];
 }
 
-/// The user's progress in one class (course):
-///  * completedIds : lessons whose video was watched to the end
-///  * results      : assignment results by lesson id
+/// The user's progress in one class (course).
 class ClassProgress extends Equatable {
   const ClassProgress({
     this.completedIds = const <String>{},
@@ -202,7 +198,7 @@ class ClassProgress extends Equatable {
   List<Object?> get props => [completedIds, results];
 }
 
-/// Materials + assignment questions of one lesson.
+/// Materials + quiz questions of one lesson.
 class LessonExtras {
   const LessonExtras({
     this.materials = const <LessonMaterial>[],

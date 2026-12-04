@@ -1,9 +1,6 @@
 import 'dart:convert';
-
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:game_edu/core/push_notification/notification_cold_start_handler.dart';
 import 'package:game_edu/core/responsive/responsive_sizes.dart';
 import 'package:game_edu/core/routes/router_path.dart';

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:game_edu/common/theme/app_palette.dart';
+import 'package:game_edu/core/enum/dashboard_tap_enum.dart';
 import 'package:game_edu/student_module/classes/models/class_item.dart';
 import '../../bloc/dashboard_bloc.dart';
 
@@ -85,8 +86,7 @@ class _HomeTabState extends State<HomeTab> {
         final bloc = context.read<DashboardBloc>();
         final user = state.user;
 
-        void open(String route) => bloc.add(DashboardRouteRequested(route));
-        void goTab(int index) => bloc.add(DashboardTabChanged(index));
+        void goTab(DashboardTab tab) => bloc.add(DashboardTabChanged(tab));
 
         return RefreshIndicator(
           onRefresh: () async {
@@ -123,22 +123,20 @@ class _HomeTabState extends State<HomeTab> {
                 ],
                 const SizedBox(height: 16),
                 _ContinueLearningCard(
-                  onBrowse: () => goTab(DashboardTab.courses),
+                  onBrowse: () => goTab(DashboardTab.classes),
                 ),
                 const SizedBox(height: 22),
 
                 // ───── Live Class Today ─────
                 _SectionHeader(
                   title: 'Live Class Today',
-                  onViewAll: () => goTab(DashboardTab.courses),
+                  onViewAll: () => goTab(DashboardTab.classes),
                 ),
                 const SizedBox(height: 10),
                 _LiveClassSection(
                   classes: state.activeClasses,
                   loading: state.homeLoading,
-                  // Opens the classes screen. To open one exact class use:
-                  // open('${RouterPath.classes}/${c.id}')
-                  onOpen: (c) => goTab(DashboardTab.courses),
+                  onOpen: (_) => goTab(DashboardTab.classes),
                 ),
 
                 const SizedBox(height: 22),

@@ -11,20 +11,20 @@ class DashboardStarted extends DashboardEvent {
   const DashboardStarted();
 }
 
-class DashboardTabChanged extends DashboardEvent {
-  const DashboardTabChanged(this.index);
-  final int index;
-
-  @override
-  List<Object?> get props => [index];
+class DashboardHomeRefreshed extends DashboardEvent {
+  const DashboardHomeRefreshed();
 }
 
-class DashboardMenuSelected extends DashboardEvent {
-  const DashboardMenuSelected(this.item);
-  final DashboardMenu item;
+class DashboardLogoutConfirmed extends DashboardEvent {
+  const DashboardLogoutConfirmed();
+}
+
+class DashboardTabChanged extends DashboardEvent {
+  const DashboardTabChanged(this.tab);
+  final DashboardTab tab;
 
   @override
-  List<Object?> get props => [item];
+  List<Object?> get props => [tab];
 }
 
 class DashboardRouteRequested extends DashboardEvent {
@@ -33,13 +33,4 @@ class DashboardRouteRequested extends DashboardEvent {
 
   @override
   List<Object?> get props => [route];
-}
-
-class DashboardLogoutConfirmed extends DashboardEvent {
-  const DashboardLogoutConfirmed();
-}
-
-/// Loads live/upcoming classes and upcoming events for the Home tab.
-class DashboardHomeRefreshed extends DashboardEvent {
-  const DashboardHomeRefreshed();
 }

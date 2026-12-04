@@ -1,12 +1,24 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:game_edu/common/theme/app_palette.dart';
+import 'package:game_edu/core/enum/dashboard_tap_enum.dart';
+import 'package:game_edu/core/routes/router_path.dart';
 import '../../bloc/dashboard_bloc.dart';
 import '../../models/dashboard_user.dart';
 
 /// Left menu. User name / email come from Firebase via [DashboardBloc].
 class DashboardDrawer extends StatelessWidget {
-  const DashboardDrawer({super.key, required this.onLogout});
+  const DashboardDrawer({
+    super.key,
+    required this.currentTab,
+    required this.onTabSelected,
+    required this.onPageSelected,
+    required this.onLogout,
+  });
+
+  final DashboardTab currentTab;
+  final ValueChanged<DashboardTab> onTabSelected;
+  final ValueChanged<String> onPageSelected;
 
   /// Shows the "Are you sure?" popup (handled by the page).
   final VoidCallback onLogout;
@@ -24,68 +36,47 @@ class DashboardDrawer extends StatelessWidget {
       ),
       child: BlocBuilder<DashboardBloc, DashboardState>(
         builder: (context, state) {
-          final bloc = context.read<DashboardBloc>();
           final navigator = Navigator.of(context);
 
-          void select(DashboardMenu item) {
-            navigator.pop(); // close the drawer
-            bloc.add(DashboardMenuSelected(item));
+          void select(DashboardTab tab) {
+            navigator.pop();
+            onTabSelected(tab);
           }
 
-          _DrawerItem item(
-            DashboardMenu menu,
-            IconData icon,
-            String label, {
-            int badge = 0,
-          }) {
-            return _DrawerItem(
-              icon: icon,
-              label: label,
-              badge: badge,
-              selected: state.selectedMenu == menu,
-              onTap: () => select(menu),
-            );
-          }
+          _DrawerItem item(DashboardTab tab, IconData icon) => _DrawerItem(
+            icon: icon,
+            label: tab.label,
+            selected: currentTab == tab,
+            onTap: () => select(tab),
+          );
+
+          _DrawerItem page(String route, IconData icon, String label) => _DrawerItem(
+            icon: icon,
+            label: label,
+            onTap: () {
+              navigator.pop();
+              onPageSelected(route);
+            },
+          );
 
           return Column(
             children: [
               _DrawerHeader(
                 user: state.user,
-                onProfileTap: () => select(DashboardMenu.profile),
+                onProfileTap: () => select(DashboardTab.profile),
               ),
               Expanded(
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                   children: [
-                    item(DashboardMenu.home, Icons.home_outlined, 'Home'),
-                    item(DashboardMenu.courses, Icons.layers_outlined, 'Classes'),
-                    item(
-                      DashboardMenu.events,
-                      Icons.calendar_month_outlined,
-                      'Events',
-                    ),
-                    item(
-                      DashboardMenu.chat,
-                      Icons.chat_bubble_outline_rounded,
-                      'Community',
-                    
-                    ),
+                    item(DashboardTab.home, Icons.home_outlined),
+                    item(DashboardTab.classes, Icons.layers_outlined),
+                    item(DashboardTab.events, Icons.calendar_month_outlined),
+                    item(DashboardTab.community, Icons.chat_bubble_outline_rounded),
                     const _DrawerDivider(),
-                    item(
-                      DashboardMenu.profile,
-                      Icons.person_outline_rounded,
-                      'Profile',
-                    ),
-                    item(
-                      DashboardMenu.faq,
-                      Icons.help_outline_rounded,
-                      'Faq',
-                    ),
-                    item(
-                      DashboardMenu.contactUs,
-                      Icons.info_outline_rounded,
-                      'Contact Us',
-                    ),
+                    item(DashboardTab.profile, Icons.person_outline_rounded),
+                    page(RouterPath.faq, Icons.help_outline_rounded, 'FAQ'),
+                    page(RouterPath.contactUs, Icons.info_outline_rounded, 'Contact Us'),
                     const _DrawerDivider(),
                     _LogoutItem(
                       onTap: () {

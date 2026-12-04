@@ -16,16 +16,13 @@ class _Video {
 }
 
 /// One lesson (= one class page):
-///   _Lesson('Title', minutes, 'video link', 'About text',
-///           takeaways, videos, materials, imageUrl)
+///   _Lesson('Title', minutes, 'video link', 'About text', takeaways, videos,
+///           materials, imageUrl, meetLink, instructions, assignmentUrl)
 ///
-///  * videos     : the "Lesson Videos" list. If empty, ONE video is made from
-///                 the title / minutes / video link.
-///  * takeaways  : the "Key Takeaways" bullets (optional).
-///  * materials  : the study notes files (optional), for example
-///                 {'title': 'Game Design Notes', 'url': 'https://...pdf', 'type': 'pdf'}
-///                 Only written when not empty, so materials you added by hand
-///                 are not touched.
+///  * materials : study notes, for example
+///      {'title': 'Notes', 'type': 'pdf', 'url': 'https://...pdf'}
+///      {'title': 'Summary', 'type': 'text', 'content': 'A game loop is...'}
+///  * meetLink / instructions / assignmentUrl : '' = use the default below.
 class _Lesson {
   const _Lesson(
     this.title,
@@ -36,6 +33,9 @@ class _Lesson {
     this.videos = const <_Video>[],
     this.materials = const <Map<String, String>>[],
     this.imageUrl = '',
+    this.meetLink = '',
+    this.instructions = '',
+    this.assignmentUrl = '',
   ]);
 
   final String title;
@@ -45,15 +45,14 @@ class _Lesson {
   final List<String> takeaways;
   final List<_Video> videos;
   final List<Map<String, String>> materials;
-
-  /// Picture at the top of the class page (image link). '' = course thumbnail.
   final String imageUrl;
+  final String meetLink;
+  final String instructions;
+  final String assignmentUrl;
 }
 
 /// One multiple-choice question:
 ///   _Q('Question text', ['A', 'B', 'C', 'D'], correctIndex, marks)
-/// correctIndex: 0 = first option, 1 = second, 2 = third, 3 = fourth.
-/// marks is optional (default 1).
 class _Q {
   const _Q(this.text, this.options, this.correctIndex, [this.marks = 1]);
 
@@ -75,6 +74,7 @@ class _Class {
     required this.lessons,
     this.college,
     this.imageUrl = '',
+    this.lessonStarts,
   });
 
   final String id; // document id (same id again = overwrite, no duplicate)
@@ -88,8 +88,10 @@ class _Class {
   final List<_Lesson> lessons;
 
   /// Top picture for ALL lessons of this class (optional).
-  /// Order: lesson image -> this image -> _defaultImageUrl.
   final String imageUrl;
+
+  /// Own start time for each lesson (optional), same order as [lessons].
+  final List<DateTime>? lessonStarts;
 }
 
 /// IST date/time -> DateTime (stored in Firestore as a timestamp).
@@ -97,8 +99,10 @@ DateTime _ist(int year, int month, int day, int hour, [int minute = 0]) =>
     DateTime.utc(year, month, day, hour, minute)
         .subtract(const Duration(hours: 5, minutes: 30));
 
+/// Days between one lesson and the next when a class has no `lessonStarts`.
+const int _daysBetweenLessons = 7;
+
 /// TEST ONLY: sample videos used when a lesson has no link of its own.
-/// Replace them with your real lesson videos later.
 const List<String> _sampleVideos = [
   'https://youtu.be/zCC0IndIyiM?si=fTRI2DmkoeI5XrXh',
   'https://www.youtube.com/live/Cmq3DFZKEGQ?si=52mJ_M8QkLqF7U-1',
@@ -108,25 +112,51 @@ const List<String> _sampleVideos = [
   'https://youtu.be/kArGE1-vRrw?si=zdqV_ZDwXzm6zhz4',
 ];
 
-/// Picture at the TOP of every class page, when the lesson and its class have
-/// no image of their own. Paste your image link here.
+/// Picture at the TOP of every class page.
 const String _defaultImageUrl =
-    'https://res.cloudinary.com/dtz0urit6/image/upload/q_auto:best,f_jpg/cloudinary-tools-uploads/v9eyvikjmhoq8myb7tg5';
+    'https://i.postimg.cc/qM50pqKY/78d01131a22d6d0684bd9c359734c8c4.jpg';
 
-/// "Key Takeaways" of every lesson that has none of its own.
-/// Replace these lines with your real text (or give a lesson its own list).
 const List<String> _defaultTakeaways = [
   'Watch every lesson video to the end.',
-  'Read the study notes before the assignment.',
-  'Finish the assignment to complete this class.',
+  'Read the study notes.',
+  'Upload your completed assignment.',
 ];
 
-/// Study notes file (PDF link) given to every lesson that has none of its own.
-/// Paste a real PDF link here. Empty = no file row is added.
+// ─────────────── STUDY NOTES ───────────────
+
+/// Text note given to every lesson that has no materials of its own.
+/// Empty content = no text note.
+const String _defaultTextTitle = 'Lesson Summary';
+const String _defaultTextContent =
+    'Watch the lesson videos and write down the main ideas in your own words.\n\n'
+    'Note any questions you want to ask in the live class.';
+
+/// Paste a real PDF link here. Empty = no PDF row.
 const String _defaultMaterialUrl = '';
 const String _defaultMaterialTitle = 'Class Notes';
 
-// All seeded lessons use the same assignment (15 questions, 17 marks).
+// ─────────────── GOOGLE MEET ───────────────
+
+/// Paste your real Meet link (https://meet.google.com/...).
+/// Empty = the app shows "Meeting link will be available here."
+const String _defaultMeetLink = '';
+
+// ─────────────── FILE ASSIGNMENT ───────────────
+
+const String _defaultAssignmentTitle = 'Class Assignment';
+const String _defaultInstructions =
+    'Complete the task for this lesson, save your work as one file '
+    '(PDF, document, image or ZIP, under 20 MB) and submit it here.';
+
+/// Paste a real assignment PDF link here.
+/// Empty = instructions only, and Download Assignment stays disabled.
+const String _defaultAssignmentUrl = '';
+
+/// Due date = lesson end + this many days.
+const int _dueAfterDays = 7;
+
+// ─────────────── QUIZ (not shown on the new screen) ───────────────
+
 const List<_Q> _assignmentQuestions = [
   _Q('What is a game loop?', [
     'A menu screen',
@@ -227,39 +257,30 @@ class _BatchWriter {
   final FirebaseFirestore _firestore;
   WriteBatch _batch;
   int _pending = 0;
-  int total = 0;
 
   static const int _chunk = 400;
 
-  /// merge: true => existing fields that are not listed here (for example a
-  /// `materials` array you added by hand) are kept.
   Future<void> set(
     DocumentReference<Map<String, dynamic>> ref,
     Map<String, dynamic> data,
   ) async {
     _batch.set(ref, data, SetOptions(merge: true));
     _pending++;
-    total++;
-    if (_pending >= _chunk) await _flush();
+    if (_pending >= _chunk) await commit();
   }
 
-  Future<void> _flush() async {
+  Future<void> commit() async {
     if (_pending == 0) return;
     await _batch.commit();
     _batch = _firestore.batch();
     _pending = 0;
   }
-
-  Future<void> commit() => _flush();
 }
 
-/// Inserts classes + their lessons + assignment questions. Debug builds only.
-/// Remove this file after the data is in Firestore.
+/// Inserts classes + lessons + quiz questions. Debug builds only.
 class ClassesSeed {
   ClassesSeed._();
 
-  /// College classes are saved for this college. Use the SAME text as the
-  /// college in your profile (compared ignoring upper/lower case).
   static const String _college = 'RGI';
 
   static Future<void> run() async {
@@ -292,31 +313,29 @@ class ClassesSeed {
               'Brake before the turn, then accelerate on exit.',
             ],
             [
-              // video link '' = sample test video; last value = thumbnail image
-              _Video(
-                'Track Layout Overview',
-                522,
-                '',
-                _defaultImageUrl,
-              ),
-              _Video(
-                'Corners & Racing Lines',
-                375,
-                '',
-                _defaultImageUrl,
-              ),
+              _Video('Track Layout Overview', 522, '', _defaultImageUrl),
+              _Video('Corners & Racing Lines', 375, '', _defaultImageUrl),
             ],
-            // study notes files (optional)
-            // [
-            //   {'title': 'Game Design Notes', 'url': 'https://...pdf', 'type': 'pdf'},
-            // ],
-            const <Map<String, String>>[],
-            // picture at the TOP of the class page
-            _defaultImageUrl,
+            // study notes
+            [
+              {
+                'title': 'Racing Line Basics',
+                'type': 'text',
+                'content':
+                    'The racing line is the fastest path through a corner.\n\n'
+                    'Start wide, touch the apex, then exit wide.',
+              },
+              // {'title': 'Track Notes', 'type': 'pdf', 'url': 'https://...pdf'},
+            ],
+            _defaultImageUrl, // top picture
+            '', // meet link
+            'Draw a track with at least five corners. Mark the braking points '
+                'and the apex of each corner.',
+            '', // assignment file link
           ),
-          _Lesson('Corners and elevation', 15, ''),
-          _Lesson('Racing line and flow', 12, ''),
-          _Lesson('Testing your track', 10, ''),
+          _Lesson('Corners and elevation', 15),
+          _Lesson('Racing line and flow', 12),
+          _Lesson('Testing your track', 10),
         ],
       ),
       _Class(
@@ -329,10 +348,10 @@ class ClassesSeed {
         starts: _ist(2026, 11, 25, 15),
         ends: _ist(2026, 11, 25, 16, 30),
         lessons: const [
-          _Lesson('What makes a game fun', 10, ''),
-          _Lesson('Mechanics and game loops', 15, ''),
-          _Lesson('Goals and rewards', 12, ''),
-          _Lesson('Playtesting', 10, ''),
+          _Lesson('What makes a game fun', 10),
+          _Lesson('Mechanics and game loops', 15),
+          _Lesson('Goals and rewards', 12),
+          _Lesson('Playtesting', 10),
         ],
       ),
       _Class(
@@ -345,10 +364,10 @@ class ClassesSeed {
         starts: _ist(2026, 11, 26, 10),
         ends: _ist(2026, 11, 26, 12),
         lessons: const [
-          _Lesson('Unity editor tour', 10, ''),
-          _Lesson('GameObjects and components', 15, ''),
-          _Lesson('Prefabs and scenes', 15, ''),
-          _Lesson('Build your first scene', 20, ''),
+          _Lesson('Unity editor tour', 10),
+          _Lesson('GameObjects and components', 15),
+          _Lesson('Prefabs and scenes', 15),
+          _Lesson('Build your first scene', 20),
         ],
       ),
       _Class(
@@ -360,10 +379,10 @@ class ClassesSeed {
         starts: _ist(2026, 11, 28, 16),
         ends: _ist(2026, 11, 28, 17),
         lessons: const [
-          _Lesson('Canvas and palette', 8, ''),
-          _Lesson('Drawing sprites', 15, ''),
-          _Lesson('Animation frames', 12, ''),
-          _Lesson('Making a tileset', 12, ''),
+          _Lesson('Canvas and palette', 8),
+          _Lesson('Drawing sprites', 15),
+          _Lesson('Animation frames', 12),
+          _Lesson('Making a tileset', 12),
         ],
       ),
       _Class(
@@ -375,10 +394,10 @@ class ClassesSeed {
         starts: _ist(2026, 12, 1, 15),
         ends: _ist(2026, 12, 1, 16, 30),
         lessons: const [
-          _Lesson('Interface and basic shapes', 10, ''),
-          _Lesson('Modeling a prop', 20, ''),
-          _Lesson('UV unwrapping', 15, ''),
-          _Lesson('Exporting to an engine', 10, ''),
+          _Lesson('Interface and basic shapes', 10),
+          _Lesson('Modeling a prop', 20),
+          _Lesson('UV unwrapping', 15),
+          _Lesson('Exporting to an engine', 10),
         ],
       ),
 
@@ -394,10 +413,10 @@ class ClassesSeed {
         starts: _ist(2026, 11, 27, 11),
         ends: _ist(2026, 11, 27, 13),
         lessons: const [
-          _Lesson('Variables and types', 12, ''),
-          _Lesson('Classes and methods', 15, ''),
-          _Lesson('Unity scripts', 15, ''),
-          _Lesson('Player movement script', 20, ''),
+          _Lesson('Variables and types', 12),
+          _Lesson('Classes and methods', 15),
+          _Lesson('Unity scripts', 15),
+          _Lesson('Player movement script', 20),
         ],
       ),
       _Class(
@@ -411,10 +430,10 @@ class ClassesSeed {
         starts: _ist(2026, 11, 27, 14),
         ends: _ist(2026, 11, 27, 15, 30),
         lessons: const [
-          _Lesson('Blocking out a level', 15, ''),
-          _Lesson('Pacing and flow', 12, ''),
-          _Lesson('Difficulty curve', 12, ''),
-          _Lesson('Polish pass', 10, ''),
+          _Lesson('Blocking out a level', 15),
+          _Lesson('Pacing and flow', 12),
+          _Lesson('Difficulty curve', 12),
+          _Lesson('Polish pass', 10),
         ],
       ),
       _Class(
@@ -428,10 +447,10 @@ class ClassesSeed {
         starts: _ist(2026, 11, 30, 11),
         ends: _ist(2026, 11, 30, 12, 30),
         lessons: const [
-          _Lesson('Editor basics', 10, ''),
-          _Lesson('Blueprint basics', 15, ''),
-          _Lesson('Gameplay logic', 20, ''),
-          _Lesson('Packaging a build', 10, ''),
+          _Lesson('Editor basics', 10),
+          _Lesson('Blueprint basics', 15),
+          _Lesson('Gameplay logic', 20),
+          _Lesson('Packaging a build', 10),
         ],
       ),
       _Class(
@@ -445,10 +464,10 @@ class ClassesSeed {
         starts: _ist(2026, 12, 2, 10, 30),
         ends: _ist(2026, 12, 2, 12),
         lessons: const [
-          _Lesson('Sound basics', 8, ''),
-          _Lesson('Sound effects', 12, ''),
-          _Lesson('Music loops', 12, ''),
-          _Lesson('Audio in the engine', 15, ''),
+          _Lesson('Sound basics', 8),
+          _Lesson('Sound effects', 12),
+          _Lesson('Music loops', 12),
+          _Lesson('Audio in the engine', 15),
         ],
       ),
       _Class(
@@ -462,10 +481,10 @@ class ClassesSeed {
         starts: _ist(2026, 12, 4, 14),
         ends: _ist(2026, 12, 4, 16),
         lessons: const [
-          _Lesson('Project setup', 10, ''),
-          _Lesson('Player controller', 20, ''),
-          _Lesson('Enemies and hazards', 20, ''),
-          _Lesson('Finishing the game', 15, ''),
+          _Lesson('Project setup', 10),
+          _Lesson('Player controller', 20),
+          _Lesson('Enemies and hazards', 20),
+          _Lesson('Finishing the game', 15),
         ],
       ),
     ];
@@ -477,13 +496,17 @@ class ClassesSeed {
 
     for (final c in classes) {
       final classRef = col.doc(c.id);
+      final classLength = c.ends.difference(c.starts);
+      final classImage = c.imageUrl.isNotEmpty ? c.imageUrl : _defaultImageUrl;
 
       await writer.set(classRef, {
         'title': c.title,
         'description': c.description,
         'mentorName': c.mentor,
         'topic': c.topic,
-        'thumbnailKey': c.topic,
+        'classCount': c.lessons.length,
+        'thumbnailKey': classImage,
+        'imageUrl': classImage,
         'audience': c.college == null ? 'general' : 'college',
         'college': c.college,
         'startsAt': Timestamp.fromDate(c.starts),
@@ -495,7 +518,13 @@ class ClassesSeed {
         final lessonId = 'lesson_${(i + 1).toString().padLeft(2, '0')}';
         final lessonRef = classRef.collection('lessons').doc(lessonId);
 
-        // the videos of this lesson (own links win, otherwise sample videos)
+        final starts = c.lessonStarts;
+        final lessonStart = (starts != null && i < starts.length)
+            ? starts[i]
+            : c.starts.add(Duration(days: i * _daysBetweenLessons));
+        final lessonEnd = lessonStart.add(classLength);
+
+        // videos
         final videos = <Map<String, dynamic>>[];
         if (l.videos.isEmpty) {
           videos.add({
@@ -522,41 +551,58 @@ class ClassesSeed {
           }
         }
 
-        // top picture: lesson image -> class image -> default image
-        final image = l.imageUrl.isNotEmpty
-            ? l.imageUrl
-            : c.imageUrl.isNotEmpty
-            ? c.imageUrl
-            : _defaultImageUrl;
-
-        // everything a class page needs: own value -> class value -> default
-        final about = l.description.isNotEmpty ? l.description : c.description;
-        final takeaways = l.takeaways.isNotEmpty
-            ? l.takeaways
-            : _defaultTakeaways;
+        // study notes: own list, otherwise the defaults
         final materials = l.materials.isNotEmpty
             ? l.materials
-            : _defaultMaterialUrl.isNotEmpty
-            ? [
-                {
-                  'title': _defaultMaterialTitle,
-                  'url': _defaultMaterialUrl,
-                  'type': 'pdf',
-                },
-              ]
-            : const <Map<String, String>>[];
+            : <Map<String, String>>[
+                if (_defaultTextContent.isNotEmpty)
+                  {
+                    'title': _defaultTextTitle,
+                    'type': 'text',
+                    'content': _defaultTextContent,
+                  },
+                if (_defaultMaterialUrl.isNotEmpty)
+                  {
+                    'title': _defaultMaterialTitle,
+                    'type': 'pdf',
+                    'url': _defaultMaterialUrl,
+                  },
+              ];
+
+        final meetLink = l.meetLink.isNotEmpty ? l.meetLink : _defaultMeetLink;
+        final assignmentUrl = l.assignmentUrl.isNotEmpty
+            ? l.assignmentUrl
+            : _defaultAssignmentUrl;
 
         await writer.set(lessonRef, {
           'title': l.title,
-          'description': about,
+          'description': l.description.isNotEmpty
+              ? l.description
+              : c.description,
           'order': i + 1,
           'durationMinutes': l.minutes,
-          // old single-video field = the first video (kept for old app builds)
+          'startsAt': Timestamp.fromDate(lessonStart),
+          'endsAt': Timestamp.fromDate(lessonEnd),
           'videoUrl': videos.first['url'],
           'videos': videos,
-          if (image.isNotEmpty) 'imageUrl': image,
-          if (takeaways.isNotEmpty) 'keyTakeaways': takeaways,
+          'imageUrl': l.imageUrl.isNotEmpty ? l.imageUrl : classImage,
+          'keyTakeaways': l.takeaways.isNotEmpty
+              ? l.takeaways
+              : _defaultTakeaways,
           if (materials.isNotEmpty) 'materials': materials,
+          // written only when set, so a link added by hand is kept
+          if (meetLink.isNotEmpty) 'meetLink': meetLink,
+          'assignment': {
+            'title': _defaultAssignmentTitle,
+            'instructions': l.instructions.isNotEmpty
+                ? l.instructions
+                : _defaultInstructions,
+            'dueDate': Timestamp.fromDate(
+              lessonEnd.add(const Duration(days: _dueAfterDays)),
+            ),
+            if (assignmentUrl.isNotEmpty) 'url': assignmentUrl,
+            if (assignmentUrl.isNotEmpty) 'type': 'pdf',
+          },
         });
         lessonCount++;
 
