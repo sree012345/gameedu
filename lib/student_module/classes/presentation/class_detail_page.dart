@@ -16,8 +16,6 @@ import 'widgets/gradient_header.dart';
 
 /// Class detail: info + the list of classes (lessons).
 /// Tapping a class opens its own page (video, materials, assignment).
-/// A class unlocks only after the previous one is done
-/// (video watched + assignment submitted, if it has one).
 class ClassDetailPage extends StatelessWidget {
   const ClassDetailPage({super.key, required this.item});
 
@@ -52,7 +50,7 @@ class _ClassDetailView extends StatelessWidget {
       );
   }
 
-  /// Opens the class page (if unlocked) and refreshes progress on return.
+  /// Opens the class page and refreshes progress on return.
   Future<void> _openLesson(
     BuildContext context,
     int index,
@@ -60,16 +58,8 @@ class _ClassDetailView extends StatelessWidget {
   ) async {
     final lesson = state.lessons[index];
 
-    if (!state.isUnlocked(index)) {
-      _snack(
-        context,
-        'Finish $kClassSingular $index to unlock this ${kClassSingular.toLowerCase()}',
-      );
-      return;
-    }
-
     if (!lesson.hasVideo) {
-      _snack(context, 'Video link not added yet');
+      _snack(context, 'Class link not added yet');
       return;
     }
 
@@ -114,10 +104,11 @@ class _ClassDetailView extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      _Overview(item: item),
+                      _Overview(item: item, lessons: state.lessons),
                       const SizedBox(height: 22),
                       _ClassesSection(
                         state: state,
+                        courseThumbnailKey: item.thumbnailKey,
                         onRetry: () => bloc.add(const ClassDetailStarted()),
                         onOpen: (index) => _openLesson(context, index, state),
                       ),
@@ -136,13 +127,35 @@ class _ClassDetailView extends StatelessWidget {
 // ───────────────────────── overview ─────────────────────────
 
 class _Overview extends StatelessWidget {
-  const _Overview({required this.item});
+  const _Overview({required this.item, required this.lessons});
 
   final ClassItem item;
+  final List<Lesson> lessons;
+
+  /// "Live now", the next class start time, or null when nothing is scheduled.
+  String? _nextClassLabel() {
+    if (!lessons.any((l) => l.hasSchedule)) return null;
+
+    final now = DateTime.now();
+    Lesson? next;
+
+    for (final l in lessons) {
+      final s = l.statusAt(now);
+      if (s == LessonTiming.live) return 'Live now';
+      if (s == LessonTiming.upcoming &&
+          (next == null || l.startsAt!.isBefore(next.startsAt!))) {
+        next = l;
+      }
+    }
+
+    if (next == null) return 'No upcoming class';
+    return '${formatDate(next.startsAt!)} · ${formatTime(next.startsAt!)} IST';
+  }
 
   @override
   Widget build(BuildContext context) {
     final status = item.statusAt(DateTime.now());
+    final nextClass = _nextClassLabel();
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -191,47 +204,19 @@ class _Overview extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 14),
-          Text(
-            item.description.isEmpty
-                ? 'No description added yet.'
-                : item.description,
-            style: const TextStyle(
-              fontSize: 15,
-              height: 1.4,
-              color: AppPalette.authTextSecondaryColor,
-            ),
-          ),
           const SizedBox(height: 10),
           const Divider(height: 1, color: AppPalette.authDividerColor),
-          _InfoRow(
-            icon: Icons.person_outline_rounded,
-            label: 'Mentor',
-            value: item.mentorName.isEmpty ? '-' : item.mentorName,
-          ),
           _InfoRow(
             icon: Icons.sell_outlined,
             label: 'Topic',
             value: item.topicLabel.isEmpty ? '-' : item.topicLabel,
           ),
-          _InfoRow(
-            icon: Icons.calendar_today_outlined,
-            label: 'Date',
-            value: formatDate(item.startsAt),
-          ),
-          _InfoRow(
-            icon: Icons.schedule_rounded,
-            label: 'Time (IST)',
-            value:
-                '${formatRange(item.startsAt, item.endsAt)} · ${formatDuration(item.duration)}',
-          ),
-          _InfoRow(
-            icon: Icons.groups_outlined,
-            label: 'Open to',
-            value: item.isGeneral
-                ? 'Everyone'
-                : '${item.college ?? 'College'} students only',
-          ),
+          if (nextClass != null)
+            _InfoRow(
+              icon: Icons.event_outlined,
+              label: 'Next class',
+              value: nextClass,
+            ),
         ],
       ),
     );
@@ -289,11 +274,13 @@ class _InfoRow extends StatelessWidget {
 class _ClassesSection extends StatelessWidget {
   const _ClassesSection({
     required this.state,
+    required this.courseThumbnailKey,
     required this.onRetry,
     required this.onOpen,
   });
 
   final ClassDetailState state;
+  final String courseThumbnailKey;
   final VoidCallback onRetry;
   final ValueChanged<int> onOpen;
 
@@ -327,13 +314,12 @@ class _ClassesSection extends StatelessWidget {
             children: [
               for (int i = 0; i < state.lessons.length; i++)
                 _ClassTile(
-                  number: i + 1,
                   lesson: state.lessons[i],
+                  courseThumbnailKey: courseThumbnailKey,
                   done: state.isLessonDone(state.lessons[i]),
                   videoDone: state.completedIds.contains(state.lessons[i].id),
                   hasAssignment: state.hasAssignment(state.lessons[i]),
                   result: state.userProgress.results[state.lessons[i].id],
-                  locked: !state.isUnlocked(i),
                   onOpen: () => onOpen(i),
                 ),
             ],
@@ -376,45 +362,45 @@ class _ClassesSection extends StatelessWidget {
 
 class _ClassTile extends StatelessWidget {
   const _ClassTile({
-    required this.number,
     required this.lesson,
+    required this.courseThumbnailKey,
     required this.done,
     required this.videoDone,
     required this.hasAssignment,
     required this.result,
-    required this.locked,
     required this.onOpen,
   });
 
-  final int number;
   final Lesson lesson;
+  final String courseThumbnailKey;
   final bool done;
   final bool videoDone;
   final bool hasAssignment;
   final AssignmentResult? result;
-  final bool locked;
   final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) {
     final hasVideo = lesson.hasVideo;
-    final playable = hasVideo && !locked;
     final assignmentPending = videoDone && hasAssignment && !done;
+    final status = lesson.statusAt(DateTime.now());
 
-    final String subtitle;
-    if (locked) {
-      subtitle = 'Locked · finish $kClassSingular ${number - 1} first';
-    } else if (result != null) {
-      subtitle = 'Completed · Score ${result!.score}/${result!.total}';
+    // Class image, or the course image when the class has none.
+    final imageKey = lesson.imageUrl.trim().isNotEmpty
+        ? lesson.imageUrl
+        : courseThumbnailKey;
+
+    final String? progressText;
+    if (result != null) {
+      progressText = 'Completed · Score ${result!.score}/${result!.total}';
     } else if (done) {
-      subtitle = 'Completed';
+      progressText = 'Completed';
     } else if (assignmentPending) {
-      subtitle = 'Assignment pending';
+      progressText = 'Assignment pending';
+    } else if (!hasVideo) {
+      progressText = 'Not available yet';
     } else {
-      subtitle = [
-        if (lesson.durationMinutes != null) '${lesson.durationMinutes} min',
-        hasVideo ? 'Video' : 'Video not added yet',
-      ].join(' · ');
+      progressText = null;
     }
 
     final Color borderColor = done
@@ -423,124 +409,141 @@ class _ClassTile extends StatelessWidget {
         ? AppPalette.primaryBlue.withValues(alpha: 0.5)
         : Colors.transparent;
 
-    return Opacity(
-      opacity: locked ? 0.6 : 1,
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        decoration: BoxDecoration(
-          color: AppPalette.authCardSurfaceColor,
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: AppPalette.authCardSurfaceColor,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: borderColor, width: 1.5),
+        boxShadow: classCardShadow(),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: borderColor, width: 1.5),
-          boxShadow: classCardShadow(),
-        ),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(20),
-            onTap: onOpen,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-              child: Row(
-                children: [
-                  // play / lock button
-                  Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: playable
-                          ? AppPalette.primaryBlue.withValues(alpha: 0.12)
-                          : AppPalette.inputBorderColor.withValues(alpha: 0.5),
-                    ),
-                    child: Icon(
-                      locked
-                          ? Icons.lock_rounded
-                          : !hasVideo
-                          ? Icons.videocam_off_outlined
-                          : Icons.play_arrow_rounded,
-                      size: playable ? 30 : 22,
-                      color: playable
-                          ? AppPalette.primaryBlue
-                          : AppPalette.hintTextColor,
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '$kClassSingular $number',
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w800,
-                            color: AppPalette.primaryBlue,
-                          ),
+          onTap: onOpen,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 14, 12),
+            child: Row(
+              children: [
+                ClassThumbTile(thumbnailKey: imageKey, size: 60),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        lesson.title.isEmpty
+                            ? 'Untitled ${kClassSingular.toLowerCase()}'
+                            : lesson.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: AppPalette.authTextPrimaryColor,
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          lesson.title.isEmpty
-                              ? 'Untitled ${kClassSingular.toLowerCase()}'
-                              : lesson.title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                            color: AppPalette.authTextPrimaryColor,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
+                      ),
+                      if (lesson.hasSchedule) ...[
+                        const SizedBox(height: 5),
                         Row(
                           children: [
-                            Icon(
-                              locked
-                                  ? Icons.lock_outline_rounded
-                                  : assignmentPending
-                                  ? Icons.assignment_outlined
-                                  : Icons.schedule_rounded,
+                            const Icon(
+                              Icons.schedule_rounded,
                               size: 15,
                               color: AppPalette.authTextSecondaryColor,
                             ),
-                            const SizedBox(width: 4),
+                            const SizedBox(width: 5),
                             Flexible(
                               child: Text(
-                                subtitle,
-                                maxLines: 1,
+                                '${formatDate(lesson.startsAt!)} · '
+                                '${formatRange(lesson.startsAt!, lesson.endsAt!)} IST',
+                                maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
+                                style: const TextStyle(
                                   fontSize: 13,
-                                  color: playable
-                                      ? AppPalette.authTextSecondaryColor
-                                      : AppPalette.hintTextColor,
+                                  color: AppPalette.authTextSecondaryColor,
                                 ),
                               ),
                             ),
                           ],
                         ),
                       ],
-                    ),
+                      if (status != null || progressText != null) ...[
+                        const SizedBox(height: 6),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            if (status != null) _StatusPill(status: status),
+                            if (progressText != null)
+                              Text(
+                                progressText,
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: done
+                                      ? AppPalette.successColor
+                                      : assignmentPending
+                                      ? AppPalette.primaryBlue
+                                      : AppPalette.hintTextColor,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ],
                   ),
-                  const SizedBox(width: 8),
-                  Icon(
-                    done
-                        ? Icons.check_circle_rounded
-                        : locked
-                        ? Icons.lock_outline_rounded
-                        : assignmentPending
-                        ? Icons.assignment_late_outlined
-                        : Icons.chevron_right_rounded,
-                    size: 26,
-                    color: done
-                        ? AppPalette.successColor
-                        : assignmentPending
-                        ? AppPalette.primaryBlue
-                        : AppPalette.inputBorderColor,
-                  ),
-                ],
-              ),
+                ),
+                const SizedBox(width: 8),
+                Icon(
+                  done
+                      ? Icons.check_circle_rounded
+                      : assignmentPending
+                      ? Icons.assignment_late_outlined
+                      : Icons.chevron_right_rounded,
+                  size: 26,
+                  color: done
+                      ? AppPalette.successColor
+                      : assignmentPending
+                      ? AppPalette.primaryBlue
+                      : AppPalette.inputBorderColor,
+                ),
+              ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _StatusPill extends StatelessWidget {
+  const _StatusPill({required this.status});
+
+  final LessonTiming status;
+
+  @override
+  Widget build(BuildContext context) {
+    final (label, color) = switch (status) {
+      LessonTiming.live => ('LIVE', AppPalette.errorText),
+      LessonTiming.upcoming => ('Upcoming', AppPalette.primaryBlue),
+      LessonTiming.ended => ('Past', AppPalette.authTextSecondaryColor),
+    };
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w800,
+          color: color,
         ),
       ),
     );

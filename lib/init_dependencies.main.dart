@@ -16,6 +16,7 @@ Future<void> initDependencies() async {
   _initEventsDependencies();
   _initCommunityDependencies();
   _initNotificationsDependencies();
+  _initSubmissionDependencie();
 }
 
 void _initNetworkconnectivityCubit() {
@@ -203,5 +204,15 @@ void _initCommunityDependencies() {
       if (!serviceLocator.isRegistered<NotificationsBloc>()) {
         serviceLocator.registerFactory<NotificationsBloc>(
             () => NotificationsBloc(service: serviceLocator<NotificationsService>()));
+      }
+    }
+  void _initSubmissionDependencie() {
+      if (!serviceLocator.isRegistered<AssignmentSubmissionService>()) {
+        serviceLocator.registerLazySingleton<AssignmentSubmissionService>(
+            () => AssignmentSubmissionService());
+      }
+      if (!serviceLocator.isRegistered<SubmissionBloc>()) {
+        serviceLocator.registerFactory<SubmissionBloc>(
+            () => SubmissionBloc(service: serviceLocator<AssignmentSubmissionService>(), classId: '', lessonId: ''));
       }
     }

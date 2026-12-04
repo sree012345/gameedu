@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:game_edu/common/theme/app_palette.dart';
 
@@ -5,124 +7,274 @@ import '../../models/class_item.dart';
 import 'class_formatters.dart';
 
 List<BoxShadow> classCardShadow() => [
-  BoxShadow(
-    color: AppPalette.buttonShadowColor.withValues(alpha: 0.7),
-    blurRadius: 14,
-    offset: const Offset(0, 5),
-  ),
-];
+      BoxShadow(
+        color: AppPalette.buttonShadowColor.withValues(alpha: 0.7),
+        blurRadius: 14,
+        offset: const Offset(0, 5),
+      ),
+    ];
 
-/// Coloured square with the class icon.
 class ClassThumbTile extends StatelessWidget {
-  const ClassThumbTile({super.key, required this.thumbnailKey, this.size = 92});
+  const ClassThumbTile({
+    super.key,
+    required this.thumbnailKey,
+    this.size = 92,
+  });
 
   final String thumbnailKey;
   final double size;
 
   @override
   Widget build(BuildContext context) {
-    final thumb = ClassThumbnails.of(thumbnailKey);
+    final key = thumbnailKey.trim();
+    final thumb = ClassThumbnails.of(key);
+    final uri = Uri.tryParse(key);
 
-    return Container(
-      width: size,
-      height: size,
+    final hasImageUrl = uri != null &&
+        (uri.scheme == 'https' || uri.scheme == 'http') &&
+        uri.host.isNotEmpty;
+
+    final fallback = DecoratedBox(
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: thumb.colors,
-        ),
-        borderRadius: BorderRadius.circular(size * 0.24),
+        gradient: LinearGradient(colors: thumb.colors),
       ),
-      child: Icon(thumb.icon, color: AppPalette.white, size: size * 0.46),
+      child: Icon(
+        thumb.icon,
+        color: AppPalette.white,
+        size: size * 0.46,
+      ),
+    );
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(size * 0.24),
+      child: SizedBox.square(
+        dimension: size,
+        child: hasImageUrl
+            ? Image.network(
+                key,
+                fit: BoxFit.cover,
+                errorBuilder: (_, error, stackTrace) => fallback,
+              )
+            : fallback,
+      ),
     );
   }
 }
 
-/// One class in the list.
-class ClassCard extends StatelessWidget {
-  const ClassCard({super.key, required this.item, required this.onView});
+class ClassCard extends StatefulWidget {
+  const ClassCard({
+    super.key,
+    required this.item,
+    required this.onView,
+  });
 
   final ClassItem item;
   final VoidCallback onView;
 
   @override
+  State<ClassCard> createState() => _ClassCardState();
+}
+
+class _ClassCardState extends State<ClassCard> with WidgetsBindingObserver {
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _syncTimer();
+  }
+
+  @override
+  void didUpdateWidget(covariant ClassCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _syncTimer();
+  }
+
+  void _syncTimer() {
+    if (!DateTime.now().isBefore(widget.item.endsAt)) {
+      _timer?.cancel();
+      _timer = null;
+      return;
+    }
+
+    _timer ??= Timer.periodic(const Duration(seconds: 1), (_) {
+      _syncTimer();
+      setState(() {});
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _syncTimer();
+      setState(() {});
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  void _openDetails() {
+    final status = widget.item.statusAt(DateTime.now());
+    if (status != ClassStatus.upcoming) {
+      widget.onView();
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final live = item.statusAt(DateTime.now()) == ClassStatus.live;
+    final item = widget.item;
+    final now = DateTime.now();
+    final status = item.statusAt(now);
+
+    final showCollege = !item.isGeneral && item.college != null;
+    final showDetails = status != ClassStatus.upcoming;
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      padding: const EdgeInsets.all(14),
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppPalette.authCardSurfaceColor,
         borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: AppPalette.inputBorderColor, width: 1),
         boxShadow: classCardShadow(),
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // ── Header: thumbnail + title + status ──
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              ClassThumbTile(thumbnailKey: item.thumbnailKey),
+              ClassThumbTile(thumbnailKey: item.thumbnailKey, size: 60),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            item.title,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w800,
-                              color: AppPalette.authTextPrimaryColor,
-                            ),
-                          ),
-                        ),
-                        if (live) ...[
-                          const SizedBox(width: 8),
-                          const _LiveChip(),
-                        ],
-                      ],
+                    Text(
+                      item.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 17,
+                        height: 1.25,
+                        fontWeight: FontWeight.w800,
+                        color: AppPalette.authTextPrimaryColor,
+                      ),
                     ),
                     const SizedBox(height: 6),
-                    _MetaRow(
-                      icon: Icons.person_outline_rounded,
-                      text: item.mentorName.isEmpty
-                          ? 'Mentor to be announced'
-                          : item.mentorName,
-                    ),
-                    _MetaRow(
-                      icon: Icons.calendar_today_outlined,
-                      text: formatDate(item.startsAt),
-                    ),
-                    _MetaRow(
-                      icon: Icons.schedule_rounded,
-                      text:
-                          '${formatRange(item.startsAt, item.endsAt)} · ${formatDuration(item.duration)}',
-                    ),
-                    if (!item.isGeneral && item.college != null)
-                      _MetaRow(
-                        icon: Icons.school_outlined,
-                        text: '${item.college} only',
-                      ),
+                    _StatusBadge(status: status),
                   ],
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
+
+          const SizedBox(height: 14),
+
+          // ── Info panel ──
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: AppPalette.infoSurfaceColor,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Column(
+              children: [
+                _InfoRow(
+                  icon: Icons.calendar_today_rounded,
+                  text: '${formatDate(item.startsAt)}'
+                      '  ·  ${formatTime(item.startsAt)} IST',
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _InfoRow(
+                        icon: Icons.schedule_rounded,
+                        text: formatDuration(item.duration),
+                      ),
+                    ),
+                    Expanded(
+                      child: _InfoRow(
+                        icon: Icons.menu_book_rounded,
+                        text: '${item.classCount?.toString() ?? '—'} Classes',
+                      ),
+                    ),
+                  ],
+                ),
+                if (showCollege) ...[
+                  const SizedBox(height: 10),
+                  _InfoRow(
+                    icon: Icons.school_rounded,
+                    text: '${item.college} only',
+                  ),
+                ],
+              ],
+            ),
+          ),
+
+          // ── Countdown ──
+          if (status == ClassStatus.upcoming)
+            _CountdownBanner(
+              label: 'Starts in',
+              value: formatCountdown(item.startsAt.difference(now)),
+              color: AppPalette.primaryBlue,
+            ),
+          if (status == ClassStatus.live)
+            _CountdownBanner(
+              label: 'Ends in',
+              value: formatCountdown(item.endsAt.difference(now)),
+              color: AppPalette.errorText,
+            ),
+
+          const SizedBox(height: 14),
+
+          // ── Footer: topic chip + action ──
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Flexible(child: _TopicChip(label: item.topicLabel)),
-              const SizedBox(width: 10),
-              _ViewButton(onTap: onView),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: item.topicLabel.isNotEmpty
+                      ? _TopicChip(label: item.topicLabel)
+                      : const SizedBox.shrink(),
+                ),
+              ),
+              if (showDetails)
+                FilledButton(
+                  onPressed: _openDetails,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppPalette.primaryBlue,
+                    foregroundColor: AppPalette.authButtonTextColor,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 18,
+                      vertical: 10,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    textStyle: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text('View Details'),
+                      SizedBox(width: 6),
+                      Icon(Icons.arrow_forward_rounded, size: 16),
+                    ],
+                  ),
+                ),
             ],
           ),
         ],
@@ -131,29 +283,119 @@ class ClassCard extends StatelessWidget {
   }
 }
 
-class _MetaRow extends StatelessWidget {
-  const _MetaRow({required this.icon, required this.text});
+class _StatusBadge extends StatelessWidget {
+  const _StatusBadge({required this.status});
+
+  final ClassStatus status;
+
+  @override
+  Widget build(BuildContext context) {
+    final (label, color) = switch (status) {
+      ClassStatus.upcoming => ('Upcoming', AppPalette.primaryBlue),
+      ClassStatus.live => ('LIVE', AppPalette.errorText),
+      ClassStatus.ended => ('Past', AppPalette.authTextSecondaryColor),
+    };
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 7,
+            height: 7,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: TextStyle(
+              color: color,
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.3,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _InfoRow extends StatelessWidget {
+  const _InfoRow({required this.icon, required this.text});
 
   final IconData icon;
   final String text;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 3),
+    return Row(
+      children: [
+        Icon(icon, size: 18, color: AppPalette.inputIconColor),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: AppPalette.authTextPrimaryColor,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _CountdownBanner extends StatelessWidget {
+  const _CountdownBanner({
+    required this.label,
+    required this.value,
+    required this.color,
+  });
+
+  final String label;
+  final String value;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: color.withValues(alpha: 0.25)),
+      ),
       child: Row(
         children: [
-          Icon(icon, size: 16, color: AppPalette.primaryBlue),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text(
-              text,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 13,
-                color: AppPalette.authTextSecondaryColor,
-              ),
+          Icon(Icons.timer_outlined, size: 18, color: color),
+          const SizedBox(width: 8),
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: AppPalette.authTextSecondaryColor,
+            ),
+          ),
+          const Spacer(),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w800,
+              color: color,
             ),
           ),
         ],
@@ -169,83 +411,20 @@ class _TopicChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (label.isEmpty) return const SizedBox.shrink();
-
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
       decoration: BoxDecoration(
-        color: AppPalette.primaryBlue.withValues(alpha: 0.10),
+        color: AppPalette.primaryBlue.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(20),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(Icons.sell_outlined, size: 16, color: AppPalette.primaryBlue),
-          const SizedBox(width: 6),
-          Flexible(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w800,
-                color: AppPalette.primaryBlue,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ViewButton extends StatelessWidget {
-  const _ViewButton({required this.onTap});
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: AppPalette.primaryBlue.withValues(alpha: 0.12),
-      shape: const StadiumBorder(),
-      child: InkWell(
-        customBorder: const StadiumBorder(),
-        onTap: onTap,
-        child: const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 22, vertical: 11),
-          child: Text(
-            'View Details',
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w800,
-              color: AppPalette.primaryBlue,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _LiveChip extends StatelessWidget {
-  const _LiveChip();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: AppPalette.errorText,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: const Text(
-        'LIVE',
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w800,
-          color: AppPalette.white,
+      child: Text(
+        label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(
+          fontSize: 12.5,
+          fontWeight: FontWeight.w700,
+          color: AppPalette.primaryBlue,
         ),
       ),
     );

@@ -3,6 +3,16 @@ import 'package:equatable/equatable.dart';
 
 String _text(Object? v) => (v ?? '').toString().trim();
 
+DateTime? _date(Object? v) {
+  if (v is Timestamp) return v.toDate();
+  if (v is DateTime) return v;
+  if (v is String) return DateTime.tryParse(v.trim());
+  return null;
+}
+
+/// Where a class (lesson) is in time.
+enum LessonTiming { upcoming, live, ended }
+
 /// One video inside a lesson (class).
 ///
 /// Stored in the lesson doc as an array field `videos`:
@@ -62,6 +72,57 @@ class LessonVideo extends Equatable {
   List<Object?> get props => [id, title, url, durationSeconds, thumbnailUrl];
 }
 
+/// The assignment of a lesson.
+///
+/// Stored in the lesson doc as a map field `assignment`:
+///   { title: "Class Assignment", instructions: "Design a track...",
+///     dueDate: <timestamp>, url: "https://....pdf", type: "pdf" }
+/// `url` can also be a Firebase Storage path or gs:// link.
+class LessonAssignmentFile extends Equatable {
+  const LessonAssignmentFile({
+    required this.title,
+    required this.url,
+    required this.type,
+    this.instructions = '',
+    this.dueDate,
+  });
+
+  final String title;
+  final String url;
+
+  /// pdf | doc | link
+  final String type;
+  final String instructions;
+  final DateTime? dueDate;
+
+  bool get hasFile => url.trim().isNotEmpty;
+  bool get isValid => hasFile || instructions.isNotEmpty;
+
+  static String _guessType(String url) {
+    final path = url.toLowerCase().split('?').first;
+    if (path.endsWith('.pdf')) return 'pdf';
+    if (path.endsWith('.doc') || path.endsWith('.docx')) return 'doc';
+    return 'link';
+  }
+
+  factory LessonAssignmentFile.fromMap(Map<String, dynamic> map) {
+    final url = _text(map['url']);
+    final title = _text(map['title']);
+    final type = _text(map['type']).toLowerCase();
+
+    return LessonAssignmentFile(
+      title: title.isEmpty ? 'Class Assignment' : title,
+      url: url,
+      type: type.isEmpty ? _guessType(url) : type,
+      instructions: _text(map['instructions']),
+      dueDate: _date(map['dueDate']),
+    );
+  }
+
+  @override
+  List<Object?> get props => [title, url, type, instructions, dueDate];
+}
+
 /// One lesson (class page) of a course:
 /// `${env}_classes/{classId}/lessons/{lessonId}`.
 class Lesson extends Equatable {
@@ -75,6 +136,10 @@ class Lesson extends Equatable {
     this.videos = const <LessonVideo>[],
     this.takeaways = const <String>[],
     this.imageUrl = '',
+    this.startsAt,
+    this.endsAt,
+    this.meetLink = '',
+    this.assignment,
   });
 
   final String id;
@@ -89,12 +154,35 @@ class Lesson extends Equatable {
   /// The lesson videos (Firestore array `videos`).
   final List<LessonVideo> videos;
 
-  /// "Key takeaways" bullets (Firestore array `keyTakeaways`).
+  /// "Notes" bullets (Firestore array `keyTakeaways`).
   final List<String> takeaways;
 
-  /// Picture at the top of the class page (Firestore text field `imageUrl`).
+  /// The ONE picture under the title (Firestore text field `imageUrl`).
   /// Empty = the course thumbnail is used.
   final String imageUrl;
+
+  /// When this class starts / ends.
+  final DateTime? startsAt;
+  final DateTime? endsAt;
+
+  /// Google Meet link of the class (Firestore text field `meetLink`).
+  final String meetLink;
+
+  /// The assignment (Firestore map field `assignment`).
+  final LessonAssignmentFile? assignment;
+
+  /// true when both start and end time are set.
+  bool get hasSchedule => startsAt != null && endsAt != null;
+
+  /// upcoming / live / ended, or null when the class has no schedule.
+  LessonTiming? statusAt(DateTime now) {
+    final s = startsAt;
+    final e = endsAt;
+    if (s == null || e == null) return null;
+    if (now.isBefore(s)) return LessonTiming.upcoming;
+    if (now.isBefore(e)) return LessonTiming.live;
+    return LessonTiming.ended;
+  }
 
   factory Lesson.fromDoc(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
     final d = doc.data();
@@ -117,6 +205,17 @@ class Lesson extends Equatable {
         ? rawTakeaways.map(_text).where((e) => e.isNotEmpty).toList()
         : <String>[];
 
+    LessonAssignmentFile? assignment;
+    final rawAssignment = d['assignment'];
+    if (rawAssignment is Map) {
+      assignment = LessonAssignmentFile.fromMap(
+        Map<String, dynamic>.from(rawAssignment),
+      );
+    } else if (rawAssignment is String && rawAssignment.trim().isNotEmpty) {
+      assignment = LessonAssignmentFile.fromMap({'url': rawAssignment});
+    }
+    if (assignment != null && !assignment.isValid) assignment = null;
+
     return Lesson(
       id: doc.id,
       title: _text(d['title']),
@@ -127,6 +226,10 @@ class Lesson extends Equatable {
       videos: videos,
       takeaways: takeaways,
       imageUrl: _text(d['imageUrl']),
+      startsAt: _date(d['startsAt']),
+      endsAt: _date(d['endsAt']),
+      meetLink: _text(d['meetLink']),
+      assignment: assignment,
     );
   }
 
@@ -137,7 +240,7 @@ class Lesson extends Equatable {
     if (list.isNotEmpty) return list;
 
     final legacy = LessonVideo(
-      id: '${id}_video', // the lesson's own id, no fixed text
+      id: '${id}_video',
       title: title.isEmpty ? 'Lesson video' : title,
       url: videoUrl,
       durationSeconds: durationMinutes == null ? null : durationMinutes! * 60,
@@ -145,19 +248,11 @@ class Lesson extends Equatable {
     return legacy.isValid ? [legacy] : const <LessonVideo>[];
   }
 
-  /// true when the lesson has at least one playable video.
   bool get hasVideo => playlist.isNotEmpty;
 
   @override
   List<Object?> get props => [
-    id,
-    title,
-    description,
-    videoUrl,
-    durationMinutes,
-    order,
-    videos,
-    takeaways,
-    imageUrl,
+    id, title, description, videoUrl, durationMinutes, order, videos,
+    takeaways, imageUrl, startsAt, endsAt, meetLink, assignment,
   ];
 }
