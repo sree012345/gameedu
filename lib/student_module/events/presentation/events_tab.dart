@@ -142,7 +142,8 @@ class _SearchBarState extends State<_SearchBar> {
             suffixIcon: Icons.close,
             suffixIconSize: 20,
             suffixIconPadding: const EdgeInsets.only(
-              right: 12,
+              right:
+               12,
             ),
             onSuffixIconTapped: _clear,
           );
