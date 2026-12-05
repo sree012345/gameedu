@@ -60,22 +60,16 @@ class HomeTab extends StatefulWidget {
 }
 
 class _HomeTabState extends State<HomeTab> {
-  Timer? _timer;
+  
 
   @override
   void initState() {
     super.initState();
-    // Every minute: re-check "live now" and refetch.
-    _timer = Timer.periodic(const Duration(minutes: 1), (_) {
-      if (!mounted) return;
       context.read<DashboardBloc>().add(const DashboardHomeRefreshed());
-      setState(() {});
-    });
   }
 
   @override
   void dispose() {
-    _timer?.cancel();
     super.dispose();
   }
 
