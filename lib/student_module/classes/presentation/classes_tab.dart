@@ -2,22 +2,21 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:game_edu/common/theme/app_palette.dart';
 import 'package:game_edu/core/widgets/base/base_textfield.dart';
-import 'package:game_edu/init_dependencies.dart'; // exports serviceLocator
+import 'package:game_edu/init_dependencies.dart';
 
 import '../bloc/classes_bloc.dart';
 import '../models/class_item.dart';
 import 'widgets/class_card.dart';
 import 'class_detail_page.dart';
 
-/// Body of the dashboard "Classes" tab (the header and the bottom bar
-/// come from the dashboard).
 class ClassesTab extends StatelessWidget {
   const ClassesTab({super.key});
 
   @override
   Widget build(BuildContext context) {
     return BlocProvider<ClassesBloc>(
-      create: (_) => serviceLocator<ClassesBloc>()..add(const ClassesStarted()),
+      create: (_) => serviceLocator<ClassesBloc>()
+        ..add(const ClassesStarted()),
       child: const _ClassesView(),
     );
   }
@@ -26,10 +25,16 @@ class ClassesTab extends StatelessWidget {
 class _ClassesView extends StatelessWidget {
   const _ClassesView();
 
-  Future<void> _pickTopic(BuildContext context, ClassesState state) async {
+  // ─────────────────────────────────────
+  // Topic filter
+  // ─────────────────────────────────────
+
+  Future<void> _pickTopic(
+    BuildContext context,
+    ClassesState state,
+  ) async {
     final bloc = context.read<ClassesBloc>();
 
-    // '' = All Topics (null can't be returned from a sheet)
     final picked = await showModalBottomSheet<String>(
       context: context,
       backgroundColor: AppPalette.transparentColor,
@@ -37,7 +42,9 @@ class _ClassesView extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
         decoration: const BoxDecoration(
           color: AppPalette.authCardSurfaceColor,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(28),
+          ),
         ),
         child: SafeArea(
           child: Column(
@@ -51,7 +58,9 @@ class _ClassesView extends StatelessWidget {
                   borderRadius: BorderRadius.circular(3),
                 ),
               ),
+
               const SizedBox(height: 16),
+
               const Text(
                 'Filter by topic',
                 style: TextStyle(
@@ -60,7 +69,9 @@ class _ClassesView extends StatelessWidget {
                   color: AppPalette.authTextPrimaryColor,
                 ),
               ),
+
               const SizedBox(height: 8),
+
               Flexible(
                 child: ListView(
                   shrinkWrap: true,
@@ -83,7 +94,9 @@ class _ClassesView extends StatelessWidget {
                                 color: AppPalette.successColor,
                               )
                             : null,
-                        onTap: () => Navigator.of(ctx).pop(topic),
+                        onTap: () {
+                          Navigator.of(ctx).pop(topic);
+                        },
                       ),
                   ],
                 ),
@@ -94,10 +107,18 @@ class _ClassesView extends StatelessWidget {
       ),
     );
 
-    if (picked != null) {
-      bloc.add(ClassesTopicSelected(picked.isEmpty ? null : picked));
+    if (picked != null && !bloc.isClosed) {
+      bloc.add(
+        ClassesTopicSelected(
+          picked.isEmpty ? null : picked,
+        ),
+      );
     }
   }
+
+  // ─────────────────────────────────────
+  // Main UI
+  // ─────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
@@ -108,19 +129,28 @@ class _ClassesView extends StatelessWidget {
 
         return Column(
           children: [
+            // All Classes / My Classes
+
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
               child: _ViewSwitch(
                 selected: state.view,
-                onChanged: (v) => bloc.add(ClassesViewChanged(v)),
+                onChanged: (value) {
+                  bloc.add(ClassesViewChanged(value));
+                },
               ),
             ),
+
+            // Search
+
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
               child: BaseTextfield(
                 hintText: 'Search classes',
                 textInputAction: TextInputAction.search,
-                onChanged: (v) => bloc.add(ClassesSearchChanged(v)),
+                onChanged: (value) {
+                  bloc.add(ClassesSearchChanged(value));
+                },
                 prefixIcon: const Icon(
                   Icons.search_rounded,
                   color: AppPalette.inputIconColor,
@@ -128,13 +158,17 @@ class _ClassesView extends StatelessWidget {
                 ),
               ),
             ),
+
+            // Class count and topic filter
+
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
               child: Row(
                 children: [
                   Expanded(
                     child: Text(
-                      '${visible.length} ${visible.length == 1 ? 'class' : 'classes'}',
+                      '${visible.length} '
+                      '${visible.length == 1 ? 'class' : 'classes'}',
                       style: const TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w800,
@@ -142,6 +176,7 @@ class _ClassesView extends StatelessWidget {
                       ),
                     ),
                   ),
+
                   _TopicFilter(
                     label: state.topic == null
                         ? 'All Topics'
@@ -151,7 +186,15 @@ class _ClassesView extends StatelessWidget {
                 ],
               ),
             ),
-            Expanded(child: _Content(state: state, visible: visible)),
+
+            // Class listing
+
+            Expanded(
+              child: _Content(
+                state: state,
+                visible: visible,
+              ),
+            ),
           ],
         );
       },
@@ -159,8 +202,15 @@ class _ClassesView extends StatelessWidget {
   }
 }
 
+// ─────────────────────────────────────
+// Class listing content
+// ─────────────────────────────────────
+
 class _Content extends StatelessWidget {
-  const _Content({required this.state, required this.visible});
+  const _Content({
+    required this.state,
+    required this.visible,
+  });
 
   final ClassesState state;
   final List<ClassItem> visible;
@@ -169,9 +219,15 @@ class _Content extends StatelessWidget {
   Widget build(BuildContext context) {
     final bloc = context.read<ClassesBloc>();
 
+    // Loading
+
     if (state.status == ClassesStatus.loading) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(
+        child: CircularProgressIndicator(),
+      );
     }
+
+    // Error
 
     if (state.status == ClassesStatus.failure) {
       return _Message(
@@ -179,73 +235,118 @@ class _Content extends StatelessWidget {
         title: state.error ?? 'Could not load classes',
         isError: true,
         actionLabel: 'Retry',
-        onAction: () => bloc.add(const ClassesStarted()),
+        onAction: () {
+          bloc.add(const ClassesStarted());
+        },
       );
     }
 
+    // Empty state
+
     if (visible.isEmpty) {
+      final isMyClasses = state.view == ClassesView.mine;
+
+      final hasFilters =
+          state.query.trim().isNotEmpty ||
+          state.topic != null;
+
       return _Message(
-        showClassImage: true,
-        icon: state.view == ClassesView.mine
-            ? Icons.bookmark_border_rounded
-            : Icons.search_off_rounded,
-        title: state.view == ClassesView.mine
-            ? 'No classes joined yet'
-            : 'No classes found',
-        subtitle: state.view == ClassesView.mine
-            ? 'Classes you join will show up here.'
-            : 'Try a different search or topic.',
+        icon: hasFilters
+            ? Icons.search_off_rounded
+            : isMyClasses
+                ? Icons.school_outlined
+                : Icons.menu_book_outlined,
+
+        title: hasFilters
+            ? 'No matching classes'
+            : isMyClasses
+                ? 'No college classes found'
+                : 'No classes available',
+
+        subtitle: hasFilters
+            ? 'Try a different search or topic.'
+            : isMyClasses
+                ? 'Classes assigned to your college will appear here.'
+                : 'New classes will appear here when available.',
       );
     }
+
+    // Class listing
 
     return RefreshIndicator(
       onRefresh: () async {
         bloc.add(const ClassesRefreshed());
-        await bloc.stream.firstWhere((s) => !s.refreshing);
+
+        await bloc.stream.firstWhere(
+          (state) => !state.refreshing,
+        );
       },
       child: ListView.builder(
         physics: const AlwaysScrollableScrollPhysics(),
-        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        keyboardDismissBehavior:
+            ScrollViewKeyboardDismissBehavior.onDrag,
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
         itemCount: visible.length,
-        itemBuilder: (context, i) => ClassCard(
-          item: visible[i],
-          onView: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => ClassDetailPage(item: visible[i]),
-            ),
-          ),
-        ),
+        itemBuilder: (context, index) {
+          final item = visible[index];
+
+          return ClassCard(
+            item: item,
+            onView: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => ClassDetailPage(
+                    item: item,
+                  ),
+                ),
+              );
+            },
+          );
+        },
       ),
     );
   }
 }
 
-/// "All Classes | My Classes"
+// ─────────────────────────────────────
+// All Classes / My Classes switch
+// ─────────────────────────────────────
+
 class _ViewSwitch extends StatelessWidget {
-  const _ViewSwitch({required this.selected, required this.onChanged});
+  const _ViewSwitch({
+    required this.selected,
+    required this.onChanged,
+  });
 
   final ClassesView selected;
   final ValueChanged<ClassesView> onChanged;
 
   @override
   Widget build(BuildContext context) {
-    Widget item(ClassesView view, String label) {
+    Widget item(
+      ClassesView view,
+      String label,
+    ) {
       final isSelected = view == selected;
+
       return Expanded(
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: () => onChanged(view),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 150),
-            padding: const EdgeInsets.symmetric(vertical: 14),
+            padding: const EdgeInsets.symmetric(
+              vertical: 14,
+            ),
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: isSelected
                   ? AppPalette.authCardSurfaceColor
                   : Colors.transparent,
               borderRadius: BorderRadius.circular(22),
-              boxShadow: isSelected ? classCardShadow() : null,
+              boxShadow: isSelected
+                  ? classCardShadow()
+                  : null,
             ),
             child: Text(
               label,
@@ -265,21 +366,37 @@ class _ViewSwitch extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(5),
       decoration: BoxDecoration(
-        color: AppPalette.inputBorderColor.withValues(alpha: 0.6),
+        color: AppPalette.inputBorderColor.withValues(
+          alpha: 0.6,
+        ),
         borderRadius: BorderRadius.circular(26),
       ),
       child: Row(
         children: [
-          item(ClassesView.all, 'All Classes'),
-          item(ClassesView.mine, 'My Classes'),
+          item(
+            ClassesView.all,
+            'All Classes',
+          ),
+
+          item(
+            ClassesView.mine,
+            'My Classes',
+          ),
         ],
       ),
     );
   }
 }
 
+// ─────────────────────────────────────
+// Topic filter button
+// ─────────────────────────────────────
+
 class _TopicFilter extends StatelessWidget {
-  const _TopicFilter({required this.label, required this.onTap});
+  const _TopicFilter({
+    required this.label,
+    required this.onTap,
+  });
 
   final String label;
   final VoidCallback onTap;
@@ -298,12 +415,21 @@ class _TopicFilter extends StatelessWidget {
           customBorder: const StadiumBorder(),
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 12,
+            ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.tune_rounded, size: 20, color: AppPalette.primaryBlue),
+                const Icon(
+                  Icons.tune_rounded,
+                  size: 20,
+                  color: AppPalette.primaryBlue,
+                ),
+
                 const SizedBox(width: 8),
+
                 Flexible(
                   child: Text(
                     label,
@@ -316,7 +442,9 @@ class _TopicFilter extends StatelessWidget {
                     ),
                   ),
                 ),
+
                 const SizedBox(width: 4),
+
                 const Icon(
                   Icons.keyboard_arrow_down_rounded,
                   size: 22,
@@ -331,13 +459,17 @@ class _TopicFilter extends StatelessWidget {
   }
 }
 
+// ─────────────────────────────────────
+// Common empty / error state
+// No asset images
+// ─────────────────────────────────────
+
 class _Message extends StatelessWidget {
   const _Message({
     required this.icon,
     required this.title,
     this.subtitle,
     this.isError = false,
-    this.showClassImage = false,
     this.actionLabel,
     this.onAction,
   });
@@ -346,32 +478,43 @@ class _Message extends StatelessWidget {
   final String title;
   final String? subtitle;
   final bool isError;
-  final bool showClassImage;
   final String? actionLabel;
   final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
+    final iconColor = isError
+        ? AppPalette.errorText
+        : AppPalette.primaryBlue;
+
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (showClassImage)
-              Image.asset('assets/images/no_class.png', width: 108, height: 108,
-                  excludeFromSemantics: true)
-            else
-              Container(
-              width: 84,
-              height: 84,
+            // Simple icon instead of asset image
+
+            Container(
+              width: 76,
+              height: 76,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: AppPalette.primaryBlue.withValues(alpha: 0.10),
+                color: iconColor.withValues(
+                  alpha: 0.10,
+                ),
               ),
-              child: Icon(icon, size: 40, color: AppPalette.primaryBlue),
+              child: Icon(
+                icon,
+                size: 36,
+                color: iconColor,
+              ),
             ),
+
             const SizedBox(height: 16),
+
+            // Title
+
             Text(
               title,
               textAlign: TextAlign.center,
@@ -383,20 +526,38 @@ class _Message extends StatelessWidget {
                     : AppPalette.authTextPrimaryColor,
               ),
             ),
+
+            // Description
+
             if (subtitle != null) ...[
               const SizedBox(height: 6),
+
               Text(
                 subtitle!,
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontSize: 14,
+                  height: 1.5,
                   color: AppPalette.authTextSecondaryColor,
                 ),
               ),
             ],
+
+            // Retry button
+
             if (actionLabel != null) ...[
               const SizedBox(height: 10),
-              TextButton(onPressed: onAction, child: Text(actionLabel!)),
+
+              TextButton(
+                onPressed: onAction,
+                child: Text(
+                  actionLabel!,
+                  style: const TextStyle(
+                    color: AppPalette.primaryBlue,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
             ],
           ],
         ),

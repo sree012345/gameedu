@@ -130,7 +130,6 @@ class _SearchBarState extends State<_SearchBar> {
           return BaseTextfield(
             controller: _controller,
             hintText: 'Search events',
-            borderRadius: 16,
             textInputAction: TextInputAction.search,
             onChanged: _onChanged,
             onTapOutside: (_) =>

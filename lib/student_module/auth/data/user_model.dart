@@ -6,6 +6,8 @@ class UserModel {
     required this.fullName,
     required this.college,
     required this.studentId,
+    this.collegeId = '',
+    this.collegeCode = '',
     this.email,
     this.phone,
     this.createdAt,
@@ -14,40 +16,87 @@ class UserModel {
 
   final String uid;
   final String fullName;
+
+  // College details
   final String college;
+  final String collegeId;
+  final String collegeCode;
+
   final String studentId;
   final String? email;
   final String? phone;
+
   final DateTime? createdAt;
   final DateTime? updatedAt;
 
-  factory UserModel.fromMap(String uid, Map<String, dynamic> map) {
-    DateTime? toDate(dynamic v) => v is Timestamp ? v.toDate() : null;
+  static String _s(Object? value) =>
+      (value ?? '').toString().trim();
+
+  static DateTime? _toDate(dynamic value) {
+    if (value is Timestamp) {
+      return value.toDate();
+    }
+
+    if (value is DateTime) {
+      return value;
+    }
+
+    return null;
+  }
+
+  factory UserModel.fromMap(
+    String uid,
+    Map<String, dynamic> map,
+  ) {
+    final collegeData = map['college'];
+
+    final collegeMap = collegeData is Map
+        ? Map<String, dynamic>.from(collegeData)
+        : <String, dynamic>{};
 
     return UserModel(
       uid: uid,
-      fullName: (map['fullName'] as String?) ?? '',
-      college: (map['college'] as String?) ?? '',
-      studentId: (map['studentId'] as String?) ?? '',
+      fullName: _s(map['fullName']),
+
+      college: collegeData is String
+          ? collegeData
+          : _s(collegeMap['name']),
+
+      collegeId: _s(
+        collegeMap['id'] ?? map['collegeId'],
+      ),
+
+      collegeCode: _s(
+        collegeMap['code'] ?? map['collegeCode'],
+      ),
+
+      studentId: _s(map['studentId']),
       email: map['email'] as String?,
       phone: map['phone'] as String?,
-      createdAt: toDate(map['createdAt']),
-      updatedAt: toDate(map['updatedAt']),
+      createdAt: _toDate(map['createdAt']),
+      updatedAt: _toDate(map['updatedAt']),
     );
   }
 
-  /// Used when writing. Timestamps are set by the service (server time).
-  Map<String, dynamic> toMap() => {
-    'fullName': fullName,
-    'college': college,
-    'studentId': studentId,
-    'email': email,
-    'phone': phone,
-  };
+  Map<String, dynamic> toMap() {
+    return {
+      'fullName': fullName,
+      'college': {
+        'id': collegeId,
+        'name': college,
+        'code': collegeCode,
+      },
+      'studentId': studentId,
+      'email': email,
+      'phone': phone,
+    };
+  }
 
   UserModel copyWith({
     String? fullName,
     String? college,
+    String? collegeId,
+    String? collegeCode,
     String? studentId,
     String? email,
     String? phone,
@@ -56,6 +105,8 @@ class UserModel {
       uid: uid,
       fullName: fullName ?? this.fullName,
       college: college ?? this.college,
+      collegeId: collegeId ?? this.collegeId,
+      collegeCode: collegeCode ?? this.collegeCode,
       studentId: studentId ?? this.studentId,
       email: email ?? this.email,
       phone: phone ?? this.phone,

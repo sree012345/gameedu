@@ -10,7 +10,16 @@ class ClassesBloc extends Bloc<ClassesEvent, ClassesState> {
   ClassesBloc({required ClassesService service}) : _service = service, super(const ClassesState()) {
     on<ClassesStarted>((e, emit) => _load(emit, showLoader: true));
     on<ClassesRefreshed>((e, emit) => _load(emit, showLoader: false));
-    on<ClassesViewChanged>((e, emit) => emit(state.copyWith(view: e.view)));
+    on<ClassesViewChanged>(
+  (event, emit) {
+    emit(
+      state.copyWith(
+        view: event.view,
+        clearTopic: true,
+      ),
+    );
+  },
+);
     on<ClassesSearchChanged>((e, emit) => emit(state.copyWith(query: e.query)));
     on<ClassesTopicSelected>((e, emit) => emit(state.copyWith(topic: e.topic, clearTopic: e.topic == null)));
   }

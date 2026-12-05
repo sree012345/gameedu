@@ -344,7 +344,7 @@ class _Form extends StatelessWidget {
         const SizedBox(height: 16),
 
         // ── education ──
-        EditTextField(
+        EditTextField( readOnly:true,
           label: 'College',
           hint: 'Enter your college name',
           prefixIcon: Icons.school_outlined,
