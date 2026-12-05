@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart' ;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:game_edu/core/config/server_config.dart';
+import 'package:game_edu/student_module/auth/data/college_model.dart';
 
 import '../constants/auth_constants.dart';
 import '../services/firebase_auth_service.dart';
@@ -66,8 +67,14 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         ).copyWith(registerConfirmPassword: e.value),
       ),
     );
-    on<RegisterCollegeChanged>(
-      (e, emit) => emit(_typing(AuthField.college).copyWith(college: e.value)),
+    on<CollegesRequested>(_onCollegesRequested);
+    on<RegisterCollegeSelected>(
+      (e, emit) => emit(
+        _typing(AuthField.college).copyWith(
+          college: e.college.name,
+          collegeCode: e.college.code,
+        ),
+      ),
     );
     on<RegisterStudentIdChanged>(
       (e, emit) =>
@@ -93,6 +100,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   final FirebaseAuthService _authService;
   Timer? _resendTimer;
   bool _resending = false;
+  bool _loadingColleges = false;
 
   // ───────────────────────── error helpers ─────────────────────────
 
@@ -184,8 +192,50 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     GoogleLoginPressed event,
     Emitter<AuthState> emit,
   ) {
-    // TODO: connect Google sign-in.
     _showMessage(emit, 'Google sign-in is coming soon');
+  }
+
+  // ───────────────────────── Colleges (dropdown) ─────────────────────────
+
+  /// Loads the colleges once (Register screen + the picker sheet call this).
+  Future<void> _onCollegesRequested(
+    CollegesRequested event,
+    Emitter<AuthState> emit,
+  ) async {
+    if (_loadingColleges) return;
+    if (state.collegesStatus == CollegesStatus.loaded &&
+        state.colleges.isNotEmpty) {
+      return;
+    }
+
+    _loadingColleges = true;
+    emit(
+      state.copyWith(
+        collegesStatus: CollegesStatus.loading,
+        clearCollegesError: true,
+      ),
+    );
+
+    try {
+      final colleges = await _authService.fetchColleges();
+      if (emit.isDone) return;
+      emit(
+        state.copyWith(
+          collegesStatus: CollegesStatus.loaded,
+          colleges: colleges,
+        ),
+      );
+    } on AuthFailure catch (e) {
+      if (emit.isDone) return;
+      emit(
+        state.copyWith(
+          collegesStatus: CollegesStatus.failure,
+          collegesError: e.message,
+        ),
+      );
+    } finally {
+      _loadingColleges = false;
+    }
   }
 
   // ───────────────────────── Register ─────────────────────────
@@ -216,7 +266,10 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
           ),
         ),
       ],
-      (AuthField.college, AuthValidators.college(state.college)),
+      (
+        AuthField.college,
+        state.college.trim().isEmpty ? 'Please select your college' : null,
+      ),
       (AuthField.studentId, AuthValidators.studentId(state.studentId)),
       (AuthField.terms, AuthValidators.terms(state.termsAccepted)),
     ]);

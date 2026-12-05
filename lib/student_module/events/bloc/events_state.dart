@@ -11,6 +11,10 @@ final class EventsState extends Equatable {
     this.refreshing = false,
     this.error,
     this.message,
+    this.query = '',
+    this.searching = false,
+    this.loadingMore = false,
+    this.hasMore = false,
   });
 
   final EventsStatus status;
@@ -27,6 +31,18 @@ final class EventsState extends Equatable {
   /// One-shot snackbar text.
   final String? message;
 
+  /// Current search text.
+  final String query;
+
+  /// A search request is running (thin progress bar under the field).
+  final bool searching;
+
+  /// The next page is being fetched (spinner at the list bottom).
+  final bool loadingMore;
+
+  /// There may be more pages on the server.
+  final bool hasMore;
+
   bool isRegistered(String eventId) => registeredIds.contains(eventId);
 
   EventsState copyWith({
@@ -37,6 +53,10 @@ final class EventsState extends Equatable {
     bool? refreshing,
     String? error,
     String? message,
+    String? query,
+    bool? searching,
+    bool? loadingMore,
+    bool? hasMore,
     bool clearRegistering = false,
     bool clearError = false,
     bool clearMessage = false,
@@ -51,6 +71,10 @@ final class EventsState extends Equatable {
       refreshing: refreshing ?? this.refreshing,
       error: clearError ? null : (error ?? this.error),
       message: clearMessage ? null : (message ?? this.message),
+      query: query ?? this.query,
+      searching: searching ?? this.searching,
+      loadingMore: loadingMore ?? this.loadingMore,
+      hasMore: hasMore ?? this.hasMore,
     );
   }
 
@@ -63,5 +87,9 @@ final class EventsState extends Equatable {
     refreshing,
     error,
     message,
+    query,
+    searching,
+    loadingMore,
+    hasMore,
   ];
 }

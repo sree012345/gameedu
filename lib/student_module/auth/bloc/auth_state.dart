@@ -22,6 +22,9 @@ enum AuthStatus {
   authenticated,
 }
 
+/// Loading of the college dropdown list.
+enum CollegesStatus { idle, loading, loaded, failure }
+
 /// Every field that can show a validation error.
 enum AuthField {
   loginIdentifier,
@@ -58,8 +61,13 @@ final class AuthState extends Equatable {
     this.registerPassword = '',
     this.registerConfirmPassword = '',
     this.college = '',
+    this.collegeCode = '',
     this.studentId = '',
     this.termsAccepted = false,
+    // college dropdown
+    this.colleges = const [],
+    this.collegesStatus = CollegesStatus.idle,
+    this.collegesError,
     // otp
     this.otp = '',
     this.otpTarget = '',
@@ -87,9 +95,17 @@ final class AuthState extends Equatable {
   final String registerIdentifier;
   final String registerPassword;
   final String registerConfirmPassword;
+
+  /// Selected college name and its code (from the colleges collection).
   final String college;
+  final String collegeCode;
   final String studentId;
   final bool termsAccepted;
+
+  // College dropdown
+  final List<CollegeModel> colleges;
+  final CollegesStatus collegesStatus;
+  final String? collegesError;
 
   // OTP
   final String otp;
@@ -163,8 +179,12 @@ final class AuthState extends Equatable {
     String? registerPassword,
     String? registerConfirmPassword,
     String? college,
+    String? collegeCode,
     String? studentId,
     bool? termsAccepted,
+    List<CollegeModel>? colleges,
+    CollegesStatus? collegesStatus,
+    String? collegesError,
     String? otp,
     String? otpTarget,
     String? verificationId,
@@ -176,6 +196,7 @@ final class AuthState extends Equatable {
     String? message,
     bool clearFieldError = false,
     bool clearServerError = false,
+    bool clearCollegesError = false,
     bool clearMessage = false,
   }) {
     return AuthState(
@@ -190,8 +211,14 @@ final class AuthState extends Equatable {
       registerConfirmPassword:
           registerConfirmPassword ?? this.registerConfirmPassword,
       college: college ?? this.college,
+      collegeCode: collegeCode ?? this.collegeCode,
       studentId: studentId ?? this.studentId,
       termsAccepted: termsAccepted ?? this.termsAccepted,
+      colleges: colleges ?? this.colleges,
+      collegesStatus: collegesStatus ?? this.collegesStatus,
+      collegesError: clearCollegesError
+          ? null
+          : (collegesError ?? this.collegesError),
       otp: otp ?? this.otp,
       otpTarget: otpTarget ?? this.otpTarget,
       verificationId: verificationId ?? this.verificationId,
@@ -216,8 +243,12 @@ final class AuthState extends Equatable {
     registerPassword,
     registerConfirmPassword,
     college,
+    collegeCode,
     studentId,
     termsAccepted,
+    colleges,
+    collegesStatus,
+    collegesError,
     otp,
     otpTarget,
     verificationId,

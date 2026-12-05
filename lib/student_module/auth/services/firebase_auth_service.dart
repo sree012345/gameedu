@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:game_edu/core/config/server_config.dart';
+import 'package:game_edu/student_module/auth/data/college_model.dart';
 
 /// Friendly error thrown by [FirebaseAuthService]. The bloc only deals
 /// with this type, never with raw Firebase exceptions.
@@ -224,4 +225,54 @@ Future<void> saveUserProfile({
     }
     return AuthFailure(message, code: e.code);
   }
+  // ───────────────────────── Colleges ─────────────────────────
+
+Future<List<CollegeModel>> fetchColleges() async {
+  try {
+    debugPrint('========== FETCH COLLEGES START ==========');
+
+    debugPrint(
+      'Collection: ${ServerConfig.collegesCollection}',
+    );
+
+    final snapshot = await _firestore
+        .collection(ServerConfig.collegesCollection)
+        .get();
+
+    final colleges = snapshot.docs
+        .map((doc) => CollegeModel.fromDoc(doc))
+        .where((college) => college.active)
+        .toList();
+
+    // Sort colleges alphabetically.
+    colleges.sort(
+      (a, b) => a.name.toLowerCase().compareTo(
+        b.name.toLowerCase(),
+      ),
+    );
+
+    debugPrint('Total documents: ${snapshot.docs.length}');
+    debugPrint('Active colleges: ${colleges.length}');
+
+    debugPrint('✅ Colleges fetched successfully');
+
+    return colleges;
+  } on FirebaseException catch (e) {
+    debugPrint('❌ Firestore error code: ${e.code}');
+    debugPrint('❌ Firestore error message: ${e.message}');
+
+    throw AuthFailure(
+      e.code == 'permission-denied'
+          ? 'Permission denied to access colleges'
+          : 'Could not fetch colleges. Please try again.',
+      code: e.code,
+    );
+  } catch (e) {
+    debugPrint('❌ Fetch colleges error: $e');
+
+    throw const AuthFailure(
+      'Something went wrong while fetching colleges.',
+    );
+  }
+}
 }

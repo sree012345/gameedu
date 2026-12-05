@@ -76,6 +76,20 @@ final class RegisterCollegeChanged extends AuthEvent {
   List<Object?> get props => [value];
 }
 
+/// Load the college list (dropdown) from Firebase.
+final class CollegesRequested extends AuthEvent {
+  const CollegesRequested();
+}
+
+/// A college was picked from the dropdown.
+final class RegisterCollegeSelected extends AuthEvent {
+  const RegisterCollegeSelected(this.college);
+  final CollegeModel college;
+
+  @override
+  List<Object?> get props => [college];
+}
+
 final class RegisterStudentIdChanged extends AuthEvent {
   const RegisterStudentIdChanged(this.value);
   final String value;
