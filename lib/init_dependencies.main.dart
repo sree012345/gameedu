@@ -17,6 +17,7 @@ Future<void> initDependencies() async {
   _initCommunityDependencies();
   _initNotificationsDependencies();
   _initSubmissionDependencie();
+  _initFacultyDependencies();
 }
 
 void _initNetworkconnectivityCubit() {
@@ -46,6 +47,7 @@ void _initConfirmPasswordVisibility() {
     );
   }
 }
+
 void _initAuthDependencies() {
   if (!serviceLocator.isRegistered<FirebaseAuthService>()) {
     serviceLocator.registerLazySingleton<FirebaseAuthService>(
@@ -67,17 +69,19 @@ void _initDashboardDependencies() {
     );
   }
 
- if (!serviceLocator.isRegistered<HomeService>()) {
-    serviceLocator.registerLazySingleton<HomeService>(
-      () => HomeService(),
-    );
+  if (!serviceLocator.isRegistered<HomeService>()) {
+    serviceLocator.registerLazySingleton<HomeService>(() => HomeService());
   }
   if (!serviceLocator.isRegistered<DashboardBloc>()) {
     serviceLocator.registerFactory<DashboardBloc>(
-      () => DashboardBloc(service: serviceLocator<DashboardService>(), homeService: serviceLocator<HomeService>()),
+      () => DashboardBloc(
+        service: serviceLocator<DashboardService>(),
+        homeService: serviceLocator<HomeService>(),
+      ),
     );
   }
 }
+
 void _initCreateProfileDependencies() {
   if (!serviceLocator.isRegistered<CreateProfileService>()) {
     serviceLocator.registerLazySingleton<CreateProfileService>(
@@ -98,9 +102,12 @@ void _initSplashDependencies() {
     );
   }
 }
+
 void _initProfileDependencies() {
   if (!serviceLocator.isRegistered<ProfileService>()) {
-    serviceLocator.registerLazySingleton<ProfileService>(() => ProfileService());
+    serviceLocator.registerLazySingleton<ProfileService>(
+      () => ProfileService(),
+    );
   }
   if (!serviceLocator.isRegistered<MyProfileBloc>()) {
     serviceLocator.registerFactory<MyProfileBloc>(
@@ -116,7 +123,9 @@ void _initProfileDependencies() {
 
 void _initClassesDependencies() {
   if (!serviceLocator.isRegistered<ClassesService>()) {
-    serviceLocator.registerLazySingleton<ClassesService>(() => ClassesService());
+    serviceLocator.registerLazySingleton<ClassesService>(
+      () => ClassesService(),
+    );
   }
   if (!serviceLocator.isRegistered<ClassesBloc>()) {
     serviceLocator.registerFactory<ClassesBloc>(
@@ -124,39 +133,47 @@ void _initClassesDependencies() {
     );
   }
 
-    if (!serviceLocator.isRegistered<ClassDetailService>()) {
+  if (!serviceLocator.isRegistered<ClassDetailService>()) {
     serviceLocator.registerLazySingleton<ClassDetailService>(
       () => ClassDetailService(),
     );
   }
   if (!serviceLocator.isRegistered<ClassDetailBloc>()) {
     serviceLocator.registerFactory<ClassDetailBloc>(
-      () => ClassDetailBloc(service: serviceLocator<ClassDetailService>(), classId: ''),
+      () => ClassDetailBloc(
+        service: serviceLocator<ClassDetailService>(),
+        classId: '',
+      ),
     );
   }
-    if (!serviceLocator.isRegistered<ClassDetailService>()) {
+  if (!serviceLocator.isRegistered<ClassDetailService>()) {
     serviceLocator.registerLazySingleton<ClassDetailService>(
       () => ClassDetailService(),
     );
   }
   if (!serviceLocator.isRegistered<LessonBloc>()) {
     serviceLocator.registerFactory<LessonBloc>(
-      () => LessonBloc(service: serviceLocator<ClassDetailService>(), classId: '', lessonId: '', videoDone:false, videoIds: []),
+      () => LessonBloc(
+        service: serviceLocator<ClassDetailService>(),
+        classId: '',
+        lessonId: '',
+        videoDone: false,
+        videoIds: [],
+      ),
     );
   }
-
 }
 
-     void _initEventsDependencies() {
-       if (!serviceLocator.isRegistered<EventsService>()) {
-         serviceLocator.registerLazySingleton<EventsService>(() => EventsService());
-       }
-       if (!serviceLocator.isRegistered<EventsBloc>()) {
-         serviceLocator.registerFactory<EventsBloc>(
-           () => EventsBloc(service: serviceLocator<EventsService>()));
-       }
-     }
-
+void _initEventsDependencies() {
+  if (!serviceLocator.isRegistered<EventsService>()) {
+    serviceLocator.registerLazySingleton<EventsService>(() => EventsService());
+  }
+  if (!serviceLocator.isRegistered<EventsBloc>()) {
+    serviceLocator.registerFactory<EventsBloc>(
+      () => EventsBloc(service: serviceLocator<EventsService>()),
+    );
+  }
+}
 
 void _initCommunityDependencies() {
   if (!serviceLocator.isRegistered<CommunityFirebaseService>()) {
@@ -173,46 +190,80 @@ void _initCommunityDependencies() {
 
   if (!serviceLocator.isRegistered<CommunityListBloc>()) {
     serviceLocator.registerFactory<CommunityListBloc>(
-      () => CommunityListBloc(service: serviceLocator<CommunityFirebaseService>()),
+      () => CommunityListBloc(
+        service: serviceLocator<CommunityFirebaseService>(),
+      ),
     );
   }
   if (!serviceLocator.isRegistered<CreateCommunityBloc>()) {
     serviceLocator.registerFactory<CreateCommunityBloc>(
-      () => CreateCommunityBloc(service: serviceLocator<CommunityFirebaseService>()),
+      () => CreateCommunityBloc(
+        service: serviceLocator<CommunityFirebaseService>(),
+      ),
     );
   }
   if (!serviceLocator.isRegistered<ParticipantPickerBloc>()) {
     serviceLocator.registerFactory<ParticipantPickerBloc>(
-      () => ParticipantPickerBloc(service: serviceLocator<CommunityFirebaseService>()),
+      () => ParticipantPickerBloc(
+        service: serviceLocator<CommunityFirebaseService>(),
+      ),
     );
   }
   if (!serviceLocator.isRegistered<CommunityDetailsBloc>()) {
     serviceLocator.registerFactory<CommunityDetailsBloc>(
-      () => CommunityDetailsBloc(service: serviceLocator<CommunityFirebaseService>(), ),
+      () => CommunityDetailsBloc(
+        service: serviceLocator<CommunityFirebaseService>(),
+      ),
     );
   }
   if (!serviceLocator.isRegistered<CommunityChatBloc>()) {
     serviceLocator.registerFactory<CommunityChatBloc>(
-      () => CommunityChatBloc(service: serviceLocator<CommunityFirebaseService>(),),
+      () => CommunityChatBloc(
+        service: serviceLocator<CommunityFirebaseService>(),
+      ),
     );
-  }}
-    void _initNotificationsDependencies() {
-      if (!serviceLocator.isRegistered<NotificationsService>()) {
-        serviceLocator.registerLazySingleton<NotificationsService>(
-            () => NotificationsService());
-      }
-      if (!serviceLocator.isRegistered<NotificationsBloc>()) {
-        serviceLocator.registerFactory<NotificationsBloc>(
-            () => NotificationsBloc(service: serviceLocator<NotificationsService>()));
-      }
-    }
-  void _initSubmissionDependencie() {
-      if (!serviceLocator.isRegistered<AssignmentSubmissionService>()) {
-        serviceLocator.registerLazySingleton<AssignmentSubmissionService>(
-            () => AssignmentSubmissionService());
-      }
-      if (!serviceLocator.isRegistered<SubmissionBloc>()) {
-        serviceLocator.registerFactory<SubmissionBloc>(
-            () => SubmissionBloc(service: serviceLocator<AssignmentSubmissionService>(), classId: '', lessonId: ''));
-      }
-    }
+  }
+}
+
+void _initNotificationsDependencies() {
+  if (!serviceLocator.isRegistered<NotificationsService>()) {
+    serviceLocator.registerLazySingleton<NotificationsService>(
+      () => NotificationsService(),
+    );
+  }
+  if (!serviceLocator.isRegistered<NotificationsBloc>()) {
+    serviceLocator.registerFactory<NotificationsBloc>(
+      () => NotificationsBloc(service: serviceLocator<NotificationsService>()),
+    );
+  }
+}
+
+void _initSubmissionDependencie() {
+  if (!serviceLocator.isRegistered<AssignmentSubmissionService>()) {
+    serviceLocator.registerLazySingleton<AssignmentSubmissionService>(
+      () => AssignmentSubmissionService(),
+    );
+  }
+  if (!serviceLocator.isRegistered<SubmissionBloc>()) {
+    serviceLocator.registerFactory<SubmissionBloc>(
+      () => SubmissionBloc(
+        service: serviceLocator<AssignmentSubmissionService>(),
+        classId: '',
+        lessonId: '',
+      ),
+    );
+  }
+}
+
+void _initFacultyDependencies() {
+  if (!serviceLocator.isRegistered<FacultyService>()) {
+    serviceLocator.registerLazySingleton<FacultyService>(
+      () => FacultyService(),
+    );
+  }
+  if (!serviceLocator.isRegistered<FacultyBloc>()) {
+    serviceLocator.registerFactory<FacultyBloc>(
+      () => FacultyBloc(service: serviceLocator<FacultyService>()),
+    );
+  }
+}

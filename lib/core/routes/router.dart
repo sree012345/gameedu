@@ -7,6 +7,7 @@ import 'package:game_edu/student_module/contact/presentation/contact_us_page.dar
 import 'package:game_edu/student_module/create_profile/presentation/create_profile_page.dart';
 import 'package:game_edu/student_module/dashboard/presentation/coming_soon_page.dart';
 import 'package:game_edu/student_module/dashboard/presentation/dashboard_page.dart';
+import 'package:game_edu/student_module/faculty/view/faculty_list_screen.dart';
 import 'package:game_edu/student_module/faq/presentation/faq_page.dart';
 import 'package:game_edu/student_module/notifications/presentation/pages/notifications_page.dart';
 import 'package:game_edu/student_module/profile/presentation/edit_profile_page.dart';
@@ -64,6 +65,7 @@ class AppRouter {
       RouterPath.notification => const NotificationsPage(),
       RouterPath.faq => const FaqPage(),
       RouterPath.contactUs => const ContactUsPage(),
+      RouterPath.faculty => const FacultyListScreen(),
       _ => const _NotFoundPage(),
     };
     return _material(settings, page, path);

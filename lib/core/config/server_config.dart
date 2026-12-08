@@ -29,5 +29,6 @@ class ServerConfig {
      static String get notificationsCollection =>
         '${environment.name}_notifications';
   static String get collegesCollection => '${environment.name}_colleges';
+    static String get facultyCollection => '${environment.name}_faculty';
 
 }
