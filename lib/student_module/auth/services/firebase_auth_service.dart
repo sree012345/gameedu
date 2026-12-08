@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:game_edu/core/config/server_config.dart';
 import 'package:game_edu/student_module/auth/data/college_model.dart';
+import 'package:game_edu/student_module/auth/data/user_model.dart';
 
 /// Friendly error thrown by FirebaseAuthService.
 class AuthFailure implements Exception {
@@ -58,7 +59,7 @@ class FirebaseAuthService {
         password: password,
       );
 
-      return _requireUser(result.user);
+     return await _requireActiveUser(result.user);
     } on FirebaseAuthException catch (e) {
       throw _map(e);
     }
@@ -170,7 +171,7 @@ class FirebaseAuthService {
         credential,
       );
 
-      return _requireUser(result.user);
+     return await _requireActiveUser(result.user);
     } on FirebaseAuthException catch (e) {
       throw _map(e);
     }
@@ -236,7 +237,6 @@ class FirebaseAuthService {
         'phone': phone?.trim(),
         'updatedAt': FieldValue.serverTimestamp(),
       };
-
       await _firestore.runTransaction((transaction) async {
         final snapshot = await transaction.get(userRef);
 
@@ -244,12 +244,13 @@ class FirebaseAuthService {
           ...data,
         };
 
-        // Set registration fields only for new users.
+        // Set registration fields only for new users. An existing faculty,
+        // HOD or admin document keeps its own role.
         if (!snapshot.exists) {
-          profileData['createdAt'] =
-              FieldValue.serverTimestamp();
-
+          profileData['createdAt'] = FieldValue.serverTimestamp();
           profileData['onboardingCompleted'] = false;
+          profileData['role'] = UserModel.studentRole; // default: 'student'
+          profileData['isActive'] = true;
         }
 
         transaction.set(
@@ -426,4 +427,40 @@ class FirebaseAuthService {
       code: e.code,
     );
   }
+
+  Future<User> _requireActiveUser(User? firebaseUser) async {
+  final user = _requireUser(firebaseUser);
+
+  try {
+    final profile = await _firestore
+        .collection(ServerConfig.usersCollection)
+        .doc(user.uid)
+        .get(const GetOptions(source: Source.server));
+
+    final data = profile.data();
+
+    // A first-time user can continue to profile setup.
+    if (data == null) {
+      return user;
+    }
+
+    final userProfile = UserModel.fromMap(user.uid, data);
+
+    if (userProfile.isActive) {
+      return user;
+    }
+  } on FirebaseException {
+    await _auth.signOut();
+    throw const AuthFailure(
+      'Could not verify your account status. Please try again.',
+      code: 'profile-check-failed',
+    );
+  }
+
+  await _auth.signOut();
+  throw const AuthFailure(
+    'Your account is inactive. Please contact your administrator.',
+    code: 'account-inactive',
+  );
+}
 }

@@ -27,6 +27,8 @@ import 'package:game_edu/student_module/dashboard/services/dashboard_service.dar
 import 'package:game_edu/student_module/dashboard/services/home_service.dart';
 import 'package:game_edu/student_module/events/bloc/events_bloc.dart';
 import 'package:game_edu/student_module/events/services/events_service.dart';
+import 'package:game_edu/student_module/faculty/bloc/faculty_bloc.dart';
+import 'package:game_edu/student_module/faculty/service/faculty_service.dart';
 import 'package:game_edu/student_module/notifications/data/services/notifications_service.dart';
 import 'package:game_edu/student_module/notifications/presentation/bloc/notifications_bloc.dart';
 import 'package:game_edu/student_module/profile/bloc/edit_profile_bloc.dart';

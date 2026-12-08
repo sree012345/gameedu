@@ -18,7 +18,13 @@ class DashboardUser extends Equatable {
     this.collegeCode = '',
 
     this.studentId = '',
+    this.role = studentRole,
   });
+
+  static const studentRole = 'student';
+  static const facultyRole = 'faculty';
+  static const hodRole = 'hod';
+  static const adminRole = 'admin';
 
   final String uid;
   final String fullName;
@@ -31,6 +37,19 @@ class DashboardUser extends Equatable {
   final String collegeCode;
 
   final String studentId;
+
+  /// 'student', 'faculty', 'hod' or 'admin'. A document with no role is a
+  /// student.
+  final String role;
+
+  // ─────────────────────────────────────
+  // Role helpers
+  // ─────────────────────────────────────
+
+  bool get isStudent => role == studentRole;
+  bool get isFaculty => role == facultyRole;
+  bool get isHod => role == hodRole;
+  bool get isAdmin => role == adminRole;
 
   // ─────────────────────────────────────
   // Helpers
@@ -60,6 +79,8 @@ class DashboardUser extends Equatable {
     final collegeMap = collegeData is Map
         ? Map<String, dynamic>.from(collegeData)
         : <String, dynamic>{};
+
+    final savedRole = _clean(d['role']).toLowerCase();
 
     return DashboardUser(
       uid: user.uid,
@@ -95,6 +116,9 @@ class DashboardUser extends Equatable {
       ]),
 
       studentId: _clean(d['studentId']),
+
+      // Old documents have no role, so they are students.
+      role: savedRole.isEmpty ? studentRole : savedRole,
     );
   }
 
@@ -192,5 +216,6 @@ class DashboardUser extends Equatable {
     collegeId,
     collegeCode,
     studentId,
+    role,
   ];
 }
