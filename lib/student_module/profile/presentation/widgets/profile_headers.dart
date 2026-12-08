@@ -34,7 +34,8 @@ class _BackButton extends StatelessWidget {
   }
 }
 
-/// "My Profile" header: avatar, name, email and the "Student" chip.
+/// "My Profile" header: avatar, name, email and the role chip
+/// (Student / Faculty / HOD).
 /// No back button, title, blue gradient or wave.
 class MyProfileHeader extends StatelessWidget {
   const MyProfileHeader({
@@ -48,10 +49,13 @@ class MyProfileHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Shown on the chip and as the name fallback. "Student" until loaded.
+    final roleLabel = profile?.roleLabel ?? 'Student';
+
     final name = profile == null || profile!.fullName.isEmpty
         ? (profile?.email.isNotEmpty ?? false
               ? profile!.email.split('@').first
-              : 'Student')
+              : roleLabel)
         : profile!.fullName;
     final contact = profile == null
         ? ''
@@ -126,18 +130,20 @@ class MyProfileHeader extends StatelessWidget {
                     color: AppPalette.primaryBlue.withValues(alpha: 0.10),
                     borderRadius: BorderRadius.circular(20),
                   ),
-                  child: const Row(
+                  child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(
-                        Icons.school_outlined,
+                        (profile?.isStaff ?? false)
+                            ? Icons.badge_outlined
+                            : Icons.school_outlined,
                         size: 18,
                         color: AppPalette.primaryBlue,
                       ),
-                      SizedBox(width: 6),
+                      const SizedBox(width: 6),
                       Text(
-                        'Student',
-                        style: TextStyle(
+                        roleLabel,
+                        style: const TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w800,
                           color: AppPalette.primaryBlue,

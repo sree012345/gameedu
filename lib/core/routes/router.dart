@@ -12,6 +12,7 @@ import 'package:game_edu/student_module/faq/presentation/faq_page.dart';
 import 'package:game_edu/student_module/notifications/presentation/pages/notifications_page.dart';
 import 'package:game_edu/student_module/profile/presentation/edit_profile_page.dart';
 import 'package:game_edu/student_module/splash/presentation/splash_page.dart';
+import 'package:game_edu/student_module/student_listing/view/student_listing_screen.dart';
 import 'router_path.dart';
 
 final RouteObserver<PageRoute> routeObserver = RouteObserver<PageRoute>();
@@ -66,6 +67,7 @@ class AppRouter {
       RouterPath.faq => const FaqPage(),
       RouterPath.contactUs => const ContactUsPage(),
       RouterPath.faculty => const FacultyListScreen(),
+      RouterPath.studentListingScreen=>const StudentListingScreen(),
       _ => const _NotFoundPage(),
     };
     return _material(settings, page, path);
