@@ -252,7 +252,18 @@ class Lesson extends Equatable {
 
   @override
   List<Object?> get props => [
-    id, title, description, videoUrl, durationMinutes, order, videos,
-    takeaways, imageUrl, startsAt, endsAt, meetLink, assignment,
+    id,
+    title,
+    description,
+    videoUrl,
+    durationMinutes,
+    order,
+    videos,
+    takeaways,
+    imageUrl,
+    startsAt,
+    endsAt,
+    meetLink,
+    assignment,
   ];
 }

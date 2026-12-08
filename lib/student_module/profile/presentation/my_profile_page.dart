@@ -10,6 +10,7 @@ import 'widgets/profile_headers.dart';
 import 'widgets/profile_info_card.dart';
 
 /// "My Profile": photo, email, personal and educational details.
+/// Faculty / HOD: no gender, and "Designation" instead of "Year of Study".
 class MyProfilePage extends StatelessWidget {
   const MyProfilePage({super.key});
 
@@ -53,7 +54,6 @@ class _MyProfileView extends StatelessWidget {
 
         return Scaffold(
           backgroundColor: AppPalette.infoSurfaceColor,
-          // No bottom "Edit Profile" button anymore.
           body: SafeArea(
             child: Column(
               children: [
@@ -146,11 +146,13 @@ class _Body extends StatelessWidget {
                     label: 'Mobile Number',
                     value: formatPhone(profile.phone),
                   ),
-                  ProfileInfoRow(
-                    icon: Icons.wc_rounded,
-                    label: 'Gender',
-                    value: profile.gender?.label ?? '',
-                  ),
+                  // Gender is hidden for faculty / HOD.
+                  if (!profile.isStaff)
+                    ProfileInfoRow(
+                      icon: Icons.wc_rounded,
+                      label: 'Gender',
+                      value: profile.gender?.label ?? '',
+                    ),
                 ],
               ),
               Positioned(
@@ -182,11 +184,19 @@ class _Body extends StatelessWidget {
                 label: 'Department',
                 value: profile.department,
               ),
-              ProfileInfoRow(
-                icon: Icons.calendar_month_outlined,
-                label: 'Year of Study',
-                value: yearLabel(profile.yearOfStudy),
-              ),
+              // Faculty / HOD: designation. Student: year of study.
+              if (profile.isStaff)
+                ProfileInfoRow(
+                  icon: Icons.badge_outlined,
+                  label: 'Designation',
+                  value: profile.designation,
+                )
+              else
+                ProfileInfoRow(
+                  icon: Icons.calendar_month_outlined,
+                  label: 'Year of Study',
+                  value: yearLabel(profile.yearOfStudy),
+                ),
             ],
           ),
         ],

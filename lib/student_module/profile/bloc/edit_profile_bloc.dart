@@ -68,6 +68,8 @@ class EditProfileBloc extends Bloc<EditProfileEvent, EditProfileState> {
           gender: p.gender,
           college: p.college,
           department: p.department,
+          designation: p.designation,
+          role: p.role,
           yearOfStudy: p.yearOfStudy,
         ),
       );
@@ -123,10 +125,11 @@ class EditProfileBloc extends Bloc<EditProfileEvent, EditProfileState> {
       await _service.updateProfile(
         UserProfile(
           fullName: state.fullName.trim(),
-          gender: state.gender,
+          // Faculty / HOD have no gender or year of study.
+          gender: state.isStaff ? null : state.gender,
           college: state.college.trim(),
           department: state.department.trim(),
-          yearOfStudy: state.yearOfStudy,
+          yearOfStudy: state.isStaff ? null : state.yearOfStudy,
         ),
         photoUrl: photoUrl,
         email: addEmail.isEmpty ? null : addEmail,
@@ -151,10 +154,12 @@ class EditProfileBloc extends Bloc<EditProfileEvent, EditProfileState> {
         (EditField.email, ContactValidators.optionalEmail(state.newEmail)),
       if (state.canAddPhone)
         (EditField.phone, ContactValidators.optionalMobile(state.newPhone)),
-      (EditField.gender, ProfileValidators.gender(state.gender)),
+      if (!state.isStaff)
+        (EditField.gender, ProfileValidators.gender(state.gender)),
       (EditField.college, ProfileValidators.college(state.college)),
       (EditField.department, ProfileValidators.department(state.department)),
-      (EditField.year, ProfileValidators.year(state.yearOfStudy)),
+      if (!state.isStaff)
+        (EditField.year, ProfileValidators.year(state.yearOfStudy)),
     ];
 
     for (final (field, message) in checks) {

@@ -72,6 +72,8 @@ class DashboardDrawer extends StatelessWidget {
                     item(DashboardTab.home, Icons.home_outlined),
                          if (state.user?.isHod == true)
                       page(RouterPath.faculty, Icons.padding_outlined, 'Faculty'),
+                        if (state.user?.isHod  == true||state.user?.isFaculty ==true )
+                       page(RouterPath.studentListingScreen, Icons.person_2_outlined, 'Students'),
                     item(DashboardTab.classes, Icons.layers_outlined),
                     item(DashboardTab.events, Icons.calendar_month_outlined),
                     item(DashboardTab.community, Icons.chat_bubble_outline_rounded),

@@ -45,6 +45,7 @@ class ProfileService {
   }
 
   /// Firestore data (FirebaseAuth fills any missing name / email / phone).
+  /// Includes `role` and `designation`.
   Future<UserProfile> getProfile() async {
     final user = _requireUser();
 
@@ -72,6 +73,12 @@ class ProfileService {
 
   /// Updates the editable fields. [email] / [phone] are only passed when the
   /// user had none (a saved email / phone is never changed here).
+  ///
+  /// Gender and year of study are only written when they have a value, so a
+  /// faculty / HOD profile never gets empty gender / year fields.
+  ///
+  /// `college` is NOT written: it is a map {id, name, code} that the student
+  /// listing depends on, and the Edit screen shows it read-only.
   Future<void> updateProfile(
     UserProfile profile, {
     String? photoUrl,
@@ -83,13 +90,12 @@ class ProfileService {
     try {
       await _doc(user.uid).set({
         'fullName': profile.fullName,
-        'gender': profile.gender?.value,
+        if (profile.gender != null) 'gender': profile.gender!.value,
         if (photoUrl != null) 'photoUrl': photoUrl,
         if (email != null) 'email': email,
         if (phone != null) 'phone': phone,
-        'college': profile.college,
         'department': profile.department,
-        'yearOfStudy': profile.yearOfStudy,
+        if (profile.yearOfStudy != null) 'yearOfStudy': profile.yearOfStudy,
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
     } on FirebaseException catch (e) {

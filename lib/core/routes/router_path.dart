@@ -154,7 +154,8 @@ class RouterPath {
   static const String createProfile = '/create_profile';
   static const String faq ='/faq';
   static const String contactUs ='/ContactUs';
-  static const String faculty ='faculty';
+  static const String faculty ='/faculty';
+  static const String studentListingScreen ='/StudentListing';
   static const List<String> mainScreens = [
     home,
     myProfile,
@@ -174,7 +175,8 @@ class RouterPath {
     createProfile,
     faq,
     contactUs,
-    faculty
+    faculty,
+    studentListingScreen
   ];
 
   /// Helper function to check if a route is a main screen
