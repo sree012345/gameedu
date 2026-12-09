@@ -65,10 +65,20 @@ class ClassCard extends StatefulWidget {
   const ClassCard({
     super.key,
     required this.item,
+    required this.registered,
+    required this.onRegister,
     required this.onView,
   });
 
   final ClassItem item;
+
+  /// The student already registered for this class.
+  final bool registered;
+
+  /// Opens the registration popup.
+  final VoidCallback onRegister;
+
+  /// Opens class details for a registered student at any class stage.
   final VoidCallback onView;
 
   @override
@@ -119,11 +129,20 @@ class _ClassCardState extends State<ClassCard> with WidgetsBindingObserver {
     super.dispose();
   }
 
-  void _openDetails() {
-    final status = widget.item.statusAt(DateTime.now());
-    if (status != ClassStatus.upcoming) {
-      widget.onView();
+  Widget _action() {
+    if (widget.registered) {
+      return _ActionButton(
+        label: 'View Details',
+        icon: Icons.arrow_forward_rounded,
+        onPressed: widget.onView,
+      );
     }
+
+    return _ActionButton(
+      label: 'Register',
+      icon: Icons.how_to_reg_rounded,
+      onPressed: widget.onRegister,
+    );
   }
 
   @override
@@ -133,7 +152,6 @@ class _ClassCardState extends State<ClassCard> with WidgetsBindingObserver {
     final status = item.statusAt(now);
 
     final showCollege = !item.isGeneral && item.college != null;
-    final showDetails = status != ClassStatus.upcoming;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
@@ -248,35 +266,54 @@ class _ClassCardState extends State<ClassCard> with WidgetsBindingObserver {
                       : const SizedBox.shrink(),
                 ),
               ),
-              if (showDetails)
-                FilledButton(
-                  onPressed: _openDetails,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppPalette.primaryBlue,
-                    foregroundColor: AppPalette.authButtonTextColor,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 18,
-                      vertical: 10,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    textStyle: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text('View Details'),
-                      SizedBox(width: 6),
-                      Icon(Icons.arrow_forward_rounded, size: 16),
-                    ],
-                  ),
-                ),
+              const SizedBox(width: 8),
+              _action(),
             ],
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Register or open class details.
+class _ActionButton extends StatelessWidget {
+  const _ActionButton({
+    required this.label,
+    required this.icon,
+    required this.onPressed,
+  });
+
+  final String label;
+  final IconData icon;
+
+  /// Null = disabled.
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return FilledButton(
+      onPressed: onPressed,
+      style: FilledButton.styleFrom(
+        backgroundColor: AppPalette.primaryBlue,
+        foregroundColor: AppPalette.authButtonTextColor,
+        disabledBackgroundColor: AppPalette.inputBorderColor,
+        disabledForegroundColor: AppPalette.authTextSecondaryColor,
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+        ),
+        textStyle: const TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(label),
+          const SizedBox(width: 6),
+          Icon(icon, size: 16),
         ],
       ),
     );

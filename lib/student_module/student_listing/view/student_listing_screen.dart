@@ -9,6 +9,7 @@ import 'package:game_edu/student_module/auth/data/user_model.dart';
 import '../bloc/student_listing_bloc.dart';
 import '../bloc/student_listing_event.dart';
 import '../bloc/student_listing_state.dart';
+import 'registered_classes_dialog.dart';
 
 class StudentListingScreen extends StatelessWidget {
   const StudentListingScreen({super.key});
@@ -460,6 +461,25 @@ class _StudentListingCard extends StatelessWidget {
           const SizedBox(height: 14),
           SizedBox(
             width: double.infinity,
+            child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppPalette.primaryBlue,
+                minimumSize: const Size.fromHeight(44),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+              onPressed: () => _showClasses(context),
+              icon: const Icon(Icons.menu_book_rounded, size: 18),
+              label: const Text(
+                'Registered classes',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
             child: FilledButton.icon(
               style: FilledButton.styleFrom(
                 backgroundColor: statusColor.withOpacity(0.12),
@@ -493,6 +513,17 @@ class _StudentListingCard extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Future<void> _showClasses(BuildContext context) {
+    final bloc = context.read<StudentListingBloc>();
+    return showDialog<void>(
+      context: context,
+      builder: (_) => RegisteredClassesDialog(
+        student: student,
+        load: () => bloc.fetchRegisteredClasses(student.uid),
       ),
     );
   }

@@ -15,6 +15,26 @@ class StudentListingFailure implements Exception {
   String toString() => message;
 }
 
+/// One class a student has registered for.
+class RegisteredClass {
+  const RegisteredClass({required this.title, this.startsAt, this.endsAt});
+
+  factory RegisteredClass.fromMap(Map<String, dynamic> data) {
+    DateTime? date(Object? v) => v is Timestamp ? v.toDate() : null;
+    final title = (data['classTitle'] ?? '').toString().trim();
+
+    return RegisteredClass(
+      title: title.isEmpty ? 'Untitled class' : title,
+      startsAt: date(data['startsAt']),
+      endsAt: date(data['endsAt']),
+    );
+  }
+
+  final String title;
+  final DateTime? startsAt;
+  final DateTime? endsAt;
+}
+
 /// Loads the students of the signed-in user's college and updates their
 /// active / inactive status.
 class StudentListingService {
@@ -104,6 +124,34 @@ class StudentListingService {
     } catch (e) {
       debugPrint('Students error: $e');
       throw const StudentListingFailure('Something went wrong while loading students.');
+    }
+  }
+
+  // ─────────────────────────────────────
+  // Classes one student registered for
+  // ─────────────────────────────────────
+
+  Future<List<RegisteredClass>> fetchRegisteredClasses(String uid) async {
+    try {
+      final snapshot = await _firestore
+          .collection(ServerConfig.classRegistrationsCollection)
+          .where('uid', isEqualTo: uid)
+          .get();
+
+      // Sorted here, so no composite index is needed. Newest first.
+      final oldest = DateTime(0);
+      return snapshot.docs
+          .map((doc) => RegisteredClass.fromMap(doc.data()))
+          .toList()
+        ..sort((a, b) => (b.startsAt ?? oldest).compareTo(a.startsAt ?? oldest));
+    } on FirebaseException catch (e) {
+      debugPrint('Registered classes error ${e.code}: ${e.message}');
+      throw StudentListingFailure(
+        e.code == 'permission-denied'
+            ? 'Permission denied to view classes'
+            : 'Could not load classes. Please try again.',
+        code: e.code,
+      );
     }
   }
 

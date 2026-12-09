@@ -19,6 +19,10 @@ class StudentListingBloc extends Bloc<StudentListingEvent, StudentListingState> 
 
   final StudentListingService _service;
 
+  /// Used only by the popup, so it is not kept in the list state.
+  Future<List<RegisteredClass>> fetchRegisteredClasses(String uid) =>
+      _service.fetchRegisteredClasses(uid);
+
   Future<void> _onLoad(StudentListingEvent event, Emitter<StudentListingState> emit) async {
     emit(state.copyWith(listStatus: StudentListingStatus.loading));
     try {
@@ -69,7 +73,7 @@ class StudentListingBloc extends Bloc<StudentListingEvent, StudentListingState> 
     } catch (_) {
       emit(state.copyWith(
         clearBusyUid: true,
-        message: 'Could not update status. Please try again. this not',
+        message: 'Could not update status. Please try again.',
       ));
     }
   }
