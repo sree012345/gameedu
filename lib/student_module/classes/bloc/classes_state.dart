@@ -20,6 +20,9 @@ final class ClassesState extends Equatable {
     this.topic,
     this.refreshing = false,
     this.error,
+    this.registeredIds = const {},
+    this.registeringId,
+    this.registerError,
   });
 
   final ClassesStatus status;
@@ -29,6 +32,17 @@ final class ClassesState extends Equatable {
   final String? topic;
   final bool refreshing;
   final String? error;
+
+  /// Ids of the classes this student is registered for.
+  final Set<String> registeredIds;
+
+  /// Class being registered right now (shows the spinner in the popup).
+  final String? registeringId;
+
+  /// Error shown inside the registration popup.
+  final String? registerError;
+
+  bool isRegistered(String classId) => registeredIds.contains(classId);
 
   // ─────────────────────────────────────
   // All classes
@@ -131,8 +145,13 @@ final class ClassesState extends Equatable {
     String? topic,
     bool? refreshing,
     String? error,
+    Set<String>? registeredIds,
+    String? registeringId,
+    String? registerError,
     bool clearTopic = false,
     bool clearError = false,
+    bool clearRegistering = false,
+    bool clearRegisterError = false,
   }) {
     return ClassesState(
       status: status ?? this.status,
@@ -142,6 +161,11 @@ final class ClassesState extends Equatable {
       topic: clearTopic ? null : topic ?? this.topic,
       refreshing: refreshing ?? this.refreshing,
       error: clearError ? null : error ?? this.error,
+      registeredIds: registeredIds ?? this.registeredIds,
+      registeringId:
+          clearRegistering ? null : registeringId ?? this.registeringId,
+      registerError:
+          clearRegisterError ? null : registerError ?? this.registerError,
     );
   }
 
@@ -158,5 +182,8 @@ final class ClassesState extends Equatable {
     topic,
     refreshing,
     error,
+    registeredIds,
+    registeringId,
+    registerError,
   ];
 }

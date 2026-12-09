@@ -3,7 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:game_edu/common/theme/app_palette.dart';
 import 'package:game_edu/core/widgets/base/base_textfield.dart';
 import 'package:game_edu/init_dependencies.dart';
-
+import 'package:game_edu/student_module/classes/presentation/show_class_register_dialog.dart';
 import '../bloc/classes_bloc.dart';
 import '../models/class_item.dart';
 import 'widgets/class_card.dart';
@@ -291,6 +291,8 @@ class _Content extends StatelessWidget {
           final item = visible[index];
 
           return ClassCard(
+            registered: state.isRegistered(item.id),
+onRegister: () => showClassRegisterDialog(context, item),
             item: item,
             onView: () {
               Navigator.of(context).push(

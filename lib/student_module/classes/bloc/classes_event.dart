@@ -34,3 +34,16 @@ final class ClassesTopicSelected extends ClassesEvent {
   @override
   List<Object?> get props => [topic];
 }
+
+/// "Register" pressed in the registration popup.
+final class ClassesRegisterRequested extends ClassesEvent {
+  const ClassesRegisterRequested(this.item);
+  final ClassItem item;
+  @override
+  List<Object?> get props => [item];
+}
+
+/// Popup opened / cancelled: remove an old registration error.
+final class ClassesRegisterErrorCleared extends ClassesEvent {
+  const ClassesRegisterErrorCleared();
+}
