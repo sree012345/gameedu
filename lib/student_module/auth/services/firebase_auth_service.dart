@@ -236,6 +236,7 @@ class FirebaseAuthService {
         'email': email?.trim(),
         'phone': phone?.trim(),
         'updatedAt': FieldValue.serverTimestamp(),
+        'onboardingCompleted': false,
       };
       await _firestore.runTransaction((transaction) async {
         final snapshot = await transaction.get(userRef);
