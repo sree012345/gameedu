@@ -8,8 +8,8 @@ import 'package:game_edu/student_module/auth/services/firebase_auth_service.dart
 import 'package:game_edu/student_module/classes/bloc/class_detail_bloc.dart';
 import 'package:game_edu/student_module/classes/bloc/classes_bloc.dart';
 import 'package:game_edu/student_module/classes/bloc/lesson_bloc.dart';
-import 'package:game_edu/student_module/classes/bloc/submission_bloc.dart';
 import 'package:game_edu/student_module/classes/services/assignment_submission_service.dart';
+import 'package:game_edu/student_module/classes/bloc/submission_bloc.dart';
 import 'package:game_edu/student_module/classes/services/class_detail_service.dart';
 import 'package:game_edu/student_module/classes/services/classes_service.dart';
 import 'package:game_edu/student_module/community/bloc/community_chat/community_chat_bloc.dart';
@@ -17,7 +17,6 @@ import 'package:game_edu/student_module/community/bloc/community_details/communi
 import 'package:game_edu/student_module/community/bloc/community_list/community_list_bloc.dart';
 import 'package:game_edu/student_module/community/bloc/create_community/create_community_bloc.dart';
 import 'package:game_edu/student_module/community/bloc/participant_picker/participant_picker_bloc.dart';
-import 'package:game_edu/student_module/community/data/repositories/community_repository.dart' show CommunityRepository;
 import 'package:game_edu/student_module/community/data/services/community_firebase_service.dart';
 import 'package:game_edu/student_module/create_profile/bloc/create_profile_bloc.dart';
 import 'package:game_edu/student_module/create_profile/services/create_profile_service.dart';
@@ -26,11 +25,15 @@ import 'package:game_edu/student_module/dashboard/services/dashboard_service.dar
 import 'package:game_edu/student_module/dashboard/services/home_service.dart';
 import 'package:game_edu/student_module/events/bloc/events_bloc.dart';
 import 'package:game_edu/student_module/events/services/events_service.dart';
+import 'package:game_edu/student_module/faculty/bloc/faculty_bloc.dart';
+import 'package:game_edu/student_module/faculty/service/faculty_service.dart';
 import 'package:game_edu/student_module/notifications/data/services/notifications_service.dart';
 import 'package:game_edu/student_module/notifications/presentation/bloc/notifications_bloc.dart';
 import 'package:game_edu/student_module/profile/bloc/edit_profile_bloc.dart';
 import 'package:game_edu/student_module/profile/bloc/my_profile_bloc.dart';
 import 'package:game_edu/student_module/profile/services/profile_service.dart';
 import 'package:game_edu/student_module/splash/services/startup_service.dart';
+import 'package:game_edu/student_module/student_listing/bloc/student_listing_bloc.dart';
+import 'package:game_edu/student_module/student_listing/service/student_listing_service.dart';
 import 'package:get_it/get_it.dart';
 part 'init_dependencies.main.dart';

@@ -76,7 +76,7 @@ class LessonVideo extends Equatable {
 ///
 /// Stored in the lesson doc as a map field `assignment`:
 ///   { title: "Class Assignment", instructions: "Design a track...",
-///     dueDate: <timestamp>, url: "https://....pdf", type: "pdf" }
+///     dueDate: <>, url: "https://....pdf", type: "pdf" }
 /// `url` can also be a Firebase Storage path or gs:// link.
 class LessonAssignmentFile extends Equatable {
   const LessonAssignmentFile({
@@ -252,7 +252,18 @@ class Lesson extends Equatable {
 
   @override
   List<Object?> get props => [
-    id, title, description, videoUrl, durationMinutes, order, videos,
-    takeaways, imageUrl, startsAt, endsAt, meetLink, assignment,
+    id,
+    title,
+    description,
+    videoUrl,
+    durationMinutes,
+    order,
+    videos,
+    takeaways,
+    imageUrl,
+    startsAt,
+    endsAt,
+    meetLink,
+    assignment,
   ];
 }

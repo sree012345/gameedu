@@ -57,6 +57,33 @@ class EventItem extends Equatable {
 
   bool isRegistrationOpen(DateTime now) => now.isBefore(registrationEndsAt);
 
+  /// Builds the `searchKeywords` array stored on every event document.
+  ///
+  /// Every lowercase prefix of every word, e.g. "Racing" ->
+  /// r, ra, rac, raci, racin, racing.
+  /// Firestore `array-contains` on this field = "starts with" search.
+  ///
+  /// Save it whenever an event is created or edited:
+  /// ```dart
+  /// 'searchKeywords': EventItem.buildSearchKeywords([title, venue, category]),
+  /// ```
+  static List<String> buildSearchKeywords(
+    Iterable<String> fields, {
+    int maxPrefix = 20,
+  }) {
+    final out = <String>{};
+    for (final f in fields) {
+      for (final w in f.toLowerCase().split(RegExp(r'[\s,.\-_/]+'))) {
+        if (w.isEmpty) continue;
+        final end = w.length < maxPrefix ? w.length : maxPrefix;
+        for (var i = 1; i <= end; i++) {
+          out.add(w.substring(0, i));
+        }
+      }
+    }
+    return out.toList();
+  }
+
   @override
   List<Object?> get props => [
     id,

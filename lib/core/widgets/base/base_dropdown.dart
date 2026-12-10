@@ -1,65 +1,64 @@
-/*
- * ----------------------------------------------------------------------------- 
- * File        : lib\widgets\base\rr_dropdown.dart
- * Description : Custom dropdown widget with extensive styling and customization options.
- * Author      : Revolution Games Private Limited
- * Created On  : 2025-01-12
- * Last Updated: 2025-01-12
- * ----------------------------------------------------------------------------- 
- * © 2025 Revolution Games Private Limited. All rights reserved.
- * ----------------------------------------------------------------------------- 
- *
- * Class       : RrDropdown
- * Purpose     : Provides a customizable dropdown input widget with styling and behavior options.
- *
- * Parameters:
- * - items             : List of string options to display in the dropdown.
- * - selectedValue     : Currently selected value; must be one of the items or null.
- * - onChanged         : Callback when dropdown selection changes.
- * - hintText          : Optional placeholder text shown when no item is selected.
- * - height            : Height of the dropdown container; defaults to 60.0.
- * - borderRadius      : Radius for the dropdown corners; defaults to large radius constant.
- * - padding           : Padding inside the container around the dropdown widget.
- * - dropdownColor     : Background color of the dropdown menu.
- * - textColor         : Text color of the dropdown hint and selected value.
- * - iconEnabledColor  : Color of the dropdown arrow icon when enabled.
- * - iconDisabledColor : Color of the dropdown arrow icon when disabled.
- * - borderColor       : Border color of the dropdown field when enabled.
- * - focusedBorderColor: Border color of the dropdown field when focused.
- * - inputDecoration   : Optional custom InputDecoration to override default styling.
- * - dropdownStyleData : Custom dropdown menu styling options.
- * - menuItemStyleData : Custom styling for the dropdown menu items.
- * - iconStyleData     : Custom styling for the dropdown icon.
- * - customIcon        : Optional widget to replace the default dropdown arrow icon.
- * - enabled           : Whether the dropdown is enabled or disabled.
- * - menuTextColor     : Optional color for the dropdown menu item text.
- * ----------------------------------------------------------------------------- 
- */
-
 import 'package:dropdown_button2/dropdown_button2.dart';
 import 'package:flutter/material.dart';
-import 'package:game_edu/common/constants/ui/radius_constants.dart';
-import 'package:game_edu/common/constants/ui/size_constants.dart';
-import 'package:game_edu/common/constants/ui/spacing_constants.dart';
 import 'package:game_edu/common/theme/app_palette.dart';
 
 class BaseDropdown extends StatefulWidget {
+  // Data
   final List<String> items;
   final String? selectedValue;
   final ValueChanged<String?> onChanged;
+
+  // Text
   final String? hintText;
+  final String? errorText;
+
+  // State
+  final bool enabled;
+
+  // Icons
+  final Widget? prefixIcon;
+  final BoxConstraints? prefixIconConstraints;
+  final double? iconSize;
+  final Color? iconColor;
+
+  // Text styling
   final double fontSize;
+  final double? errorFontSize;
+  final int? errorMaxLines;
+
+  final Color? textColor;
+  final Color? hintColor;
+  final Color? errorTextColor;
+
+  // Border styling
   final double borderRadius;
   final double borderWidth;
-  final double verticalContentPadding;
+
+  final Color? borderColor;
+  final Color? focusedBorderColor;
+  final Color? errorBorderColor;
+  final Color? focusedErrorBorderColor;
+
+  final bool isSquare;
+
+  // Field styling
   final double? height;
-  final Color? overlayBorderColor;
-  final Color? overlayColor;
+  final double verticalContentPadding;
+  final EdgeInsets? contentPadding;
+
   final Color? fieldColor;
+  final Color? fillColor;
+  final Color? borderlayerColor;
+
+  // Dropdown overlay styling
+  final Color? overlayColor;
+  final Color? overlayBorderColor;
+
   final double? overlayWidth;
   final double? overlayHeight;
-  final Color? borderlayerColor;
-  final double? iconSize;
+
+  final double? overlayBorderRadius;
+  final Offset? overlayOffset;
 
   const BaseDropdown({
     super.key,
@@ -67,18 +66,49 @@ class BaseDropdown extends StatefulWidget {
     required this.onChanged,
     this.selectedValue,
     this.hintText,
-    this.fontSize = 24,
-    this.borderRadius = RadiusConstants.dropdownRadius,
-    this.overlayColor,
-    this.borderWidth = SizeConstants.dropDownBorderWidth,
-    this.height = 44,
-    this.verticalContentPadding = 10,
-    this.overlayBorderColor,
+    this.errorText,
+
+    // State
+    this.enabled = true,
+
+    // Icons
+    this.prefixIcon,
+    this.prefixIconConstraints,
+    this.iconSize = 24,
+    this.iconColor,
+
+    // Text
+    this.fontSize = 16,
+    this.errorFontSize = 12,
+    this.errorMaxLines,
+    this.textColor,
+    this.hintColor,
+    this.errorTextColor,
+
+    // Border
+    this.borderRadius = 28,
+    this.borderWidth = 1.5,
+    this.borderColor,
+    this.focusedBorderColor,
+    this.errorBorderColor,
+    this.focusedErrorBorderColor,
+    this.isSquare = false,
+
+    // Field
+    this.height,
+    this.verticalContentPadding = 16,
+    this.contentPadding,
     this.fieldColor,
-    this.overlayWidth,
-    this.iconSize,
-    this.overlayHeight,
+    this.fillColor,
     this.borderlayerColor,
+
+    // Overlay
+    this.overlayColor,
+    this.overlayBorderColor,
+    this.overlayWidth,
+    this.overlayHeight = 300,
+    this.overlayBorderRadius,
+    this.overlayOffset,
   });
 
   @override
@@ -88,10 +118,15 @@ class BaseDropdown extends StatefulWidget {
 class _BaseDropdownState extends State<BaseDropdown> {
   late final ValueNotifier<String?> _selectedValueNotifier;
 
+  // ─────────────────────────────────────
+  // Validate selected value
+  // ─────────────────────────────────────
+
   String? _getValidSelectedValue(String? value) {
     if (value == null || !widget.items.contains(value)) {
       return null;
     }
+
     return value;
   }
 
@@ -103,6 +138,10 @@ class _BaseDropdownState extends State<BaseDropdown> {
       _getValidSelectedValue(widget.selectedValue),
     );
   }
+
+  // ─────────────────────────────────────
+  // Update pre-filled value
+  // ─────────────────────────────────────
 
   @override
   void didUpdateWidget(covariant BaseDropdown oldWidget) {
@@ -128,63 +167,133 @@ class _BaseDropdownState extends State<BaseDropdown> {
 
   @override
   Widget build(BuildContext context) {
-    final double effectiveRadius = widget.borderRadius;
+    // ─────────────────────────────────────
+    // Common styling
+    // ─────────────────────────────────────
 
-    final Color borderColor =
-        widget.overlayBorderColor ??
-        AppPalette.elevatedSurfaceColor;
+    final double effectiveRadius =
+        widget.isSquare ? 0 : widget.borderRadius;
 
-    final double? dropDownWidth = widget.overlayWidth;
+    final Color effectiveBorderColor =
+        widget.borderColor ??
+        widget.borderlayerColor ??
+        AppPalette.inputBorderColor;
 
-    final dropDownDecorationStyle = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(effectiveRadius),
-      borderSide: BorderSide(
-        color: borderColor,
-        width: widget.borderWidth,
-      ),
-    );
+    final Color effectiveFocusedBorderColor =
+        widget.focusedBorderColor ??
+        AppPalette.inputFocusedBorderColor;
 
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minWidth: 100),
-      child: ClipRRect(
-        child: Container(
-          padding: EdgeInsets.zero,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(effectiveRadius),
-            color: const Color(0xFF1F1F23),
-            border: Border.all(
-              color: Colors.white.withValues(alpha: 0.35),
-              width: widget.borderWidth,
-            ),
-          ),
+    final Color effectiveErrorBorderColor =
+        widget.errorBorderColor ??
+        AppPalette.errorBorderColor;
+
+    final Color effectiveTextColor =
+        widget.textColor ??
+        AppPalette.authTextPrimaryColor;
+
+    final Color effectiveHintColor =
+        widget.hintColor ??
+        AppPalette.hintTextColor;
+
+    final Color effectiveFillColor =
+        widget.fillColor ??
+        widget.fieldColor ??
+        AppPalette.authCardSurfaceColor;
+
+    final Color effectiveIconColor =
+        widget.iconColor ??
+        AppPalette.inputIconColor;
+
+    final Color effectiveOverlayColor =
+        widget.overlayColor ??
+        AppPalette.authCardSurfaceColor;
+
+    final double effectiveOverlayRadius =
+        widget.overlayBorderRadius ?? effectiveRadius;
+
+    // Prevent duplicate dropdown values.
+    final items = widget.items.toSet().toList();
+
+    final bool isEnabled =
+        widget.enabled && items.isNotEmpty;
+
+    // ─────────────────────────────────────
+    // Common border
+    // ─────────────────────────────────────
+
+    OutlineInputBorder buildBorder(Color color) {
+      return OutlineInputBorder(
+        borderRadius: BorderRadius.circular(
+          effectiveRadius,
+        ),
+        borderSide: BorderSide(
+          color: color,
+          width: widget.borderWidth,
+        ),
+      );
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Get the complete dropdown field width.
+        final double fieldWidth =
+            constraints.hasBoundedWidth
+                ? constraints.maxWidth
+                : MediaQuery.sizeOf(context).width - 40;
+
+        final double menuWidth =
+            widget.overlayWidth ?? fieldWidth;
+
+        // Compensate for the prefix icon position.
+        final Offset effectiveOffset =
+            widget.overlayOffset ??
+            Offset(
+              widget.prefixIcon != null ? -32 : 0,
+              -6,
+            );
+
+        return SizedBox(
+          width: fieldWidth,
           child: ScrollConfiguration(
-            behavior: const MaterialScrollBehavior().copyWith(
+            behavior:
+                const MaterialScrollBehavior().copyWith(
               scrollbars: false,
             ),
             child: ScrollbarTheme(
-              data: const ScrollbarThemeData(
-                thumbVisibility: WidgetStatePropertyAll(true),
+              data: ScrollbarThemeData(
+                thumbVisibility:
+                    const WidgetStatePropertyAll(true),
+
                 thumbColor: WidgetStatePropertyAll(
-                  AppPalette.elevatedSurfaceColor,
+                  AppPalette.inputBorderColor,
                 ),
-                thickness: WidgetStatePropertyAll(6),
-                radius: Radius.circular(8),
+
+                thickness:
+                    const WidgetStatePropertyAll(5),
+
+                radius: const Radius.circular(8),
               ),
+
               child: DropdownButtonFormField2<String>(
-                // Updated: value -> valueListenable
                 valueListenable: _selectedValueNotifier,
 
                 isExpanded: true,
 
-                onChanged: (String? value) {
-                  _selectedValueNotifier.value = value;
-                  widget.onChanged(value);
-                },
+                // ─────────────────────────────
+                // Selection
+                // ─────────────────────────────
 
-                // Updated: FormFieldButtonStyleData
-                buttonStyleData: FormFieldButtonStyleData(
-                  height: widget.height ?? 44,
-                ),
+                onChanged: isEnabled
+                    ? (String? value) {
+                        _selectedValueNotifier.value = value;
+
+                        widget.onChanged(value);
+                      }
+                    : null,
+
+                // ─────────────────────────────
+                // Hint
+                // ─────────────────────────────
 
                 hint: Text(
                   widget.hintText ?? '',
@@ -192,88 +301,203 @@ class _BaseDropdownState extends State<BaseDropdown> {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: widget.fontSize,
-                    color: Colors.white.withValues(alpha: 0.5),
+                    color: effectiveHintColor,
                   ),
                 ),
 
-                // Updated: DropdownMenuItem -> DropdownItem
-                items: widget.items
-                    .map(
-                      (item) => DropdownItem<String>(
-                        value: item,
-                        height: widget.fontSize * 2.2,
-                        child: Text(
-                          item,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            height: 1.0,
-                            fontSize: widget.fontSize,
-                            color: AppPalette.textPrimaryColor,
-                          ),
+                // ─────────────────────────────
+                // Dropdown items
+                // ─────────────────────────────
+
+                items: items.map((item) {
+                  return DropdownItem<String>(
+                    value: item,
+                    height: 48,
+                    child: Text(
+                      item,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: widget.fontSize,
+                        color: effectiveTextColor,
+                      ),
+                    ),
+                  );
+                }).toList(),
+
+                // ─────────────────────────────
+                // Selected item
+                // ─────────────────────────────
+
+                selectedItemBuilder: (context) {
+                  return items.map((item) {
+                    return Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        item,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: widget.fontSize,
+                          color: effectiveTextColor,
                         ),
                       ),
-                    )
-                    .toList(),
+                    );
+                  }).toList();
+                },
+
+                // ─────────────────────────────
+                // Input decoration
+                // Same as BaseTextfield
+                // ─────────────────────────────
 
                 decoration: InputDecoration(
                   isDense: true,
-                  filled: false,
-                  contentPadding: EdgeInsets.only(
-                    left: 0,
-                    right: 0,
-                    top: widget.verticalContentPadding,
-                    bottom: widget.verticalContentPadding,
+
+                  filled: true,
+                  fillColor: effectiveFillColor,
+
+                  prefixIcon: widget.prefixIcon,
+
+                  prefixIconConstraints:
+                      widget.prefixIconConstraints ??
+                      const BoxConstraints(
+                        minWidth: 48,
+                        minHeight: 48,
+                      ),
+
+                  errorText: widget.errorText,
+                  errorMaxLines: widget.errorMaxLines,
+
+                  errorStyle: TextStyle(
+                    fontSize: widget.errorFontSize,
+                    color: widget.errorTextColor ??
+                        AppPalette.errorText,
                   ),
-                  disabledBorder: dropDownDecorationStyle,
-                  enabledBorder: dropDownDecorationStyle,
-                  focusedBorder: dropDownDecorationStyle,
-                  border: dropDownDecorationStyle,
+
+                  contentPadding:
+                      widget.contentPadding ??
+                      EdgeInsets.fromLTRB(
+                        16,
+                        widget.verticalContentPadding,
+                        16,
+                        widget.verticalContentPadding,
+                      ),
+
+                  border: buildBorder(
+                    effectiveBorderColor,
+                  ),
+
+                  enabledBorder: buildBorder(
+                    effectiveBorderColor,
+                  ),
+
+                  focusedBorder: buildBorder(
+                    effectiveFocusedBorderColor,
+                  ),
+
+                  disabledBorder: buildBorder(
+                    effectiveBorderColor.withValues(
+                      alpha: 0.5,
+                    ),
+                  ),
+
+                  errorBorder: buildBorder(
+                    effectiveErrorBorderColor,
+                  ),
+
+                  focusedErrorBorder: buildBorder(
+                    widget.focusedErrorBorderColor ??
+                        effectiveErrorBorderColor,
+                  ),
                 ),
 
-                // Dropdown overlay styling
+                // ─────────────────────────────
+                // Button style
+                // ─────────────────────────────
+
+                buttonStyleData: FormFieldButtonStyleData(
+                  height: widget.height,
+                  padding: EdgeInsets.zero,
+                ),
+
+                // ─────────────────────────────
+                // Centred dropdown overlay
+                // ─────────────────────────────
+
                 dropdownStyleData: DropdownStyleData(
-                  offset: const Offset(0, -2),
-                  isOverButton: false,
+                  // Match complete input field width.
+                  width: menuWidth,
+
                   maxHeight: widget.overlayHeight,
-                  width: dropDownWidth,
-                  scrollPadding: const EdgeInsets.only(
-                    top: Spacing.xs,
-                    bottom: Spacing.xs,
-                    left: Spacing.xs,
+
+                  // Horizontal and vertical positioning.
+                  offset: effectiveOffset,
+
+                  isOverButton: false,
+
+                  elevation: 4,
+
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 8,
                   ),
+
+                  scrollPadding:
+                      const EdgeInsets.symmetric(
+                    vertical: 8,
+                    horizontal: 4,
+                  ),
+
                   decoration: BoxDecoration(
-                    color: const Color(0xFF111118),
-                    borderRadius: BorderRadius.all(
-                      Radius.circular(effectiveRadius),
+                    color: effectiveOverlayColor,
+
+                    borderRadius: BorderRadius.circular(
+                      effectiveOverlayRadius,
                     ),
+
                     border: Border.all(
-                      color: AppPalette.elevatedSurfaceColor,
+                      color: widget.overlayBorderColor ??
+                          effectiveBorderColor,
+
                       width: widget.borderWidth,
                     ),
                   ),
                 ),
 
-                // Updated: item height belongs to DropdownItem
+                // ─────────────────────────────
+                // Menu item styling
+                // ─────────────────────────────
+
                 menuItemStyleData: MenuItemStyleData(
                   overlayColor: WidgetStateProperty.all(
-                    Colors.transparent,
+                    AppPalette.primaryBlue.withValues(
+                      alpha: 0.08,
+                    ),
                   ),
                 ),
 
+                // ─────────────────────────────
+                // Dropdown arrow
+                // ─────────────────────────────
+
                 iconStyleData: IconStyleData(
                   icon: Icon(
-                    Icons.arrow_drop_down,
+                    Icons.keyboard_arrow_down_rounded,
                     size: widget.iconSize,
                   ),
-                  iconEnabledColor: Colors.white,
-                  iconDisabledColor: Colors.white,
+
+                  iconEnabledColor: effectiveIconColor,
+
+                  iconDisabledColor:
+                      effectiveIconColor.withValues(
+                    alpha: 0.5,
+                  ),
                 ),
               ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }

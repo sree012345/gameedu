@@ -185,7 +185,7 @@ class _TabScreen extends StatelessWidget {
                 DashboardTab.classes => ClassesTab(),
                 DashboardTab.events => EventsTab(),
                 DashboardTab.community => CommunityListScreen(),
-                DashboardTab.profile => ClassesSeedButton(),
+                DashboardTab.profile => MyProfilePage(),
               },
             ),
           ],

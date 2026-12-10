@@ -18,6 +18,7 @@ import 'widgets/profile_formatters.dart';
 import 'widgets/profile_headers.dart';
 
 /// "Edit Profile": photo, name, gender, college, department and year.
+/// Faculty / HOD: no gender and no year, a read-only designation instead.
 /// Email / mobile are read-only when saved, and can be ADDED when missing.
 class EditProfilePage extends StatelessWidget {
   const EditProfilePage({super.key});
@@ -45,6 +46,7 @@ class _EditProfileViewState extends State<_EditProfileView> {
   final _phoneController = TextEditingController();
   final _collegeController = TextEditingController();
   final _departmentController = TextEditingController();
+  final _designationController = TextEditingController();
 
   @override
   void dispose() {
@@ -53,6 +55,7 @@ class _EditProfileViewState extends State<_EditProfileView> {
     _phoneController.dispose();
     _collegeController.dispose();
     _departmentController.dispose();
+    _designationController.dispose();
     super.dispose();
   }
 
@@ -64,6 +67,7 @@ class _EditProfileViewState extends State<_EditProfileView> {
     _phoneController.text = formatPhone(s.phone);
     _collegeController.text = s.college;
     _departmentController.text = s.department;
+    _designationController.text = s.designation;
   }
 
   Future<void> _pickPhoto() async {
@@ -183,6 +187,7 @@ class _EditProfileViewState extends State<_EditProfileView> {
                               phoneController: _phoneController,
                               collegeController: _collegeController,
                               departmentController: _departmentController,
+                              designationController: _designationController,
                               onPickPhoto: _pickPhoto,
                               onPickYear: () => _pickYear(state),
                             ),
@@ -206,6 +211,7 @@ class _Form extends StatelessWidget {
     required this.phoneController,
     required this.collegeController,
     required this.departmentController,
+    required this.designationController,
     required this.onPickPhoto,
     required this.onPickYear,
   });
@@ -216,6 +222,7 @@ class _Form extends StatelessWidget {
   final TextEditingController phoneController;
   final TextEditingController collegeController;
   final TextEditingController departmentController;
+  final TextEditingController designationController;
   final VoidCallback onPickPhoto;
   final VoidCallback onPickYear;
 
@@ -325,26 +332,29 @@ class _Form extends StatelessWidget {
         ),
         const SizedBox(height: 16),
 
-        // ── gender ──
-        const ProfileLabel('Gender'),
-        const SizedBox(height: 10),
-        Wrap(
-          spacing: 10,
-          runSpacing: 10,
-          children: [
-            for (final g in Gender.values)
-              ProfileChoicePill(
-                label: g.label,
-                selected: state.gender == g,
-                onTap: () => bloc.add(EditGenderSelected(g)),
-              ),
-          ],
-        ),
-        if (state.genderError != null) ProfileErrorText(state.genderError!),
-        const SizedBox(height: 16),
+        // ── gender (hidden for faculty / HOD) ──
+        if (!state.isStaff) ...[
+          const ProfileLabel('Gender'),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              for (final g in Gender.values)
+                ProfileChoicePill(
+                  label: g.label,
+                  selected: state.gender == g,
+                  onTap: () => bloc.add(EditGenderSelected(g)),
+                ),
+            ],
+          ),
+          if (state.genderError != null) ProfileErrorText(state.genderError!),
+          const SizedBox(height: 16),
+        ],
 
         // ── education ──
         EditTextField(
+          readOnly: true,
           label: 'College',
           hint: 'Enter your college name',
           prefixIcon: Icons.school_outlined,
@@ -370,14 +380,25 @@ class _Form extends StatelessWidget {
           onChanged: (v) => bloc.add(EditDepartmentChanged(v)),
         ),
         const SizedBox(height: 16),
-        ProfileSelectField(
-          label: 'Year of Study',
-          hint: 'Select your year',
-          prefixIcon: Icons.calendar_month_outlined,
-          valueLabel: yearLabel(state.yearOfStudy),
-          errorText: state.yearError,
-          onTap: onPickYear,
-        ),
+
+        // Faculty / HOD: designation (read-only). Student: year of study.
+        if (state.isStaff)
+          EditTextField(
+            readOnly: true,
+            label: 'Designation',
+            hint: 'Designation',
+            prefixIcon: Icons.badge_outlined,
+            controller: designationController,
+          )
+        else
+          ProfileSelectField(
+            label: 'Year of Study',
+            hint: 'Select your year',
+            prefixIcon: Icons.calendar_month_outlined,
+            valueLabel: yearLabel(state.yearOfStudy),
+            errorText: state.yearError,
+            onTap: onPickYear,
+          ),
       ],
     );
   }

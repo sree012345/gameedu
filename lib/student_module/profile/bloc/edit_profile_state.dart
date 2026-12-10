@@ -32,6 +32,8 @@ final class EditProfileState extends Equatable {
     this.gender,
     this.college = '',
     this.department = '',
+    this.designation = '',
+    this.role = UserProfile.studentRole,
     this.yearOfStudy,
     this.errorField,
     this.errorMessage,
@@ -55,6 +57,12 @@ final class EditProfileState extends Equatable {
   final Gender? gender;
   final String college;
   final String department;
+
+  /// Faculty / HOD only. Set by the admin, shown read-only.
+  final String designation;
+
+  /// 'student', 'faculty', 'hod' ...
+  final String role;
   final int? yearOfStudy;
 
   final EditField? errorField;
@@ -65,6 +73,10 @@ final class EditProfileState extends Equatable {
 
   bool get isLoading => status == EditProfileStatus.loading;
   bool get isSaving => status == EditProfileStatus.saving;
+
+  /// Faculty / HOD: no gender and no year of study, they have a designation.
+  bool get isStaff =>
+      role == UserProfile.facultyRole || role == UserProfile.hodRole;
 
   /// Email / phone can only be ADDED when the user has none.
   bool get canAddEmail => email.trim().isEmpty;
@@ -93,6 +105,8 @@ final class EditProfileState extends Equatable {
     Gender? gender,
     String? college,
     String? department,
+    String? designation,
+    String? role,
     int? yearOfStudy,
     EditField? errorField,
     String? errorMessage,
@@ -112,6 +126,8 @@ final class EditProfileState extends Equatable {
       gender: gender ?? this.gender,
       college: college ?? this.college,
       department: department ?? this.department,
+      designation: designation ?? this.designation,
+      role: role ?? this.role,
       yearOfStudy: yearOfStudy ?? this.yearOfStudy,
       errorField: clearFieldError ? null : (errorField ?? this.errorField),
       errorMessage: clearFieldError ? null : (errorMessage ?? this.errorMessage),
@@ -132,6 +148,8 @@ final class EditProfileState extends Equatable {
     gender,
     college,
     department,
+    designation,
+    role,
     yearOfStudy,
     errorField,
     errorMessage,

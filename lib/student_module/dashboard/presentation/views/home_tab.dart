@@ -26,8 +26,18 @@ String _fmtTime(DateTime d) {
 
 String _fmtDate(DateTime d) {
   const m = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
   ];
   return '${d.day} ${m[d.month - 1]}, ${_fmtTime(d)}';
 }
@@ -60,22 +70,14 @@ class HomeTab extends StatefulWidget {
 }
 
 class _HomeTabState extends State<HomeTab> {
-  Timer? _timer;
-
   @override
   void initState() {
     super.initState();
-    // Every minute: re-check "live now" and refetch.
-    _timer = Timer.periodic(const Duration(minutes: 1), (_) {
-      if (!mounted) return;
-      context.read<DashboardBloc>().add(const DashboardHomeRefreshed());
-      setState(() {});
-    });
+    context.read<DashboardBloc>().add(const DashboardHomeRefreshed());
   }
 
   @override
   void dispose() {
-    _timer?.cancel();
     super.dispose();
   }
 
@@ -119,7 +121,7 @@ class _HomeTabState extends State<HomeTab> {
                 ),
                 if (user != null && user.college.isNotEmpty) ...[
                   const SizedBox(height: 14),
-                  _CollegeChip(name: user.college),
+                  _CollegeChip(name: user.college, code: user.collegeCode),
                 ],
                 const SizedBox(height: 16),
                 _ContinueLearningCard(
@@ -197,12 +199,15 @@ class _LiveClassSection extends StatelessWidget {
     }
 
     final now = DateTime.now();
-    final live =
-        classes.where((c) => c.statusAt(now) == ClassStatus.live).toList();
+    final live = classes
+        .where((c) => c.statusAt(now) == ClassStatus.live)
+        .toList();
     final nextToday = classes
-        .where((c) =>
-            c.statusAt(now) == ClassStatus.upcoming &&
-            _sameDay(c.startsAt, now))
+        .where(
+          (c) =>
+              c.statusAt(now) == ClassStatus.upcoming &&
+              _sameDay(c.startsAt, now),
+        )
         .toList();
 
     if (live.isEmpty && nextToday.isEmpty) {
@@ -315,8 +320,10 @@ class _InfoCard extends StatelessWidget {
             if (badge != null) ...[
               const SizedBox(width: 8),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: Colors.red,
                   borderRadius: BorderRadius.circular(12),
@@ -348,52 +355,88 @@ class _InfoCard extends StatelessWidget {
 // ───────────── your original widgets (unchanged) ─────────────
 
 class _CollegeChip extends StatelessWidget {
-  const _CollegeChip({required this.name});
+  const _CollegeChip({required this.name, this.code = ''});
 
   final String name;
+  final String code;
 
   @override
   Widget build(BuildContext context) {
     return Container(
+      width: double.infinity,
+
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+
       decoration: BoxDecoration(
         color: AppPalette.authCardSurfaceColor,
+
         borderRadius: BorderRadius.circular(18),
+
         boxShadow: _cardShadow(),
       ),
+
       child: Row(
         children: [
+          // College icon
           Container(
-            width: 34,
-            height: 34,
+            width: 40,
+            height: 40,
+
             decoration: BoxDecoration(
               shape: BoxShape.circle,
+
               color: AppPalette.primaryBlue.withValues(alpha: 0.12),
             ),
+
             child: const Icon(
               Icons.school_rounded,
-              size: 20,
+              size: 22,
               color: AppPalette.primaryBlue,
             ),
           ),
+
           const SizedBox(width: 12),
+
+          // College name and code
           Expanded(
-            child: Text(
-              name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-                color: AppPalette.authTextPrimaryColor,
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+
+              mainAxisSize: MainAxisSize.min,
+
+              children: [
+                Text(
+                  name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: AppPalette.authTextPrimaryColor,
+                  ),
+                ),
+
+                if (code.isNotEmpty) ...[
+                  const SizedBox(height: 3),
+
+                  Text(
+                    'College Code: $code',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: AppPalette.authTextSecondaryColor,
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
-          const Icon(
-            Icons.check_rounded,
-            size: 22,
-            color: AppPalette.successColor,
-          ),
+
+          const SizedBox(width: 8),
         ],
       ),
     );
@@ -453,8 +496,10 @@ class _ContinueLearningCard extends StatelessWidget {
                     customBorder: const StadiumBorder(),
                     onTap: onBrowse,
                     child: const Padding(
-                      padding:
-                          EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 8,
+                      ),
                       child: Text(
                         'Browse Classes',
                         style: TextStyle(

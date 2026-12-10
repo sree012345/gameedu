@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:game_edu/common/theme/app_palette.dart';
 import 'package:game_edu/core/widgets/buttons/medium_button.dart';
-
 import '../../bloc/auth_bloc.dart';
 import '../../constants/auth_constants.dart';
 import '../common/auth_common_widgets.dart';
@@ -11,6 +11,7 @@ import '../common/auth_navigator.dart';
 import '../common/auth_password_field.dart';
 import '../common/auth_scaffold.dart';
 import '../common/auth_text_field.dart';
+import '../common/college_picker_sheet.dart';
 
 class MobileRegisterView extends StatefulWidget {
   const MobileRegisterView({super.key});
@@ -28,6 +29,18 @@ class _MobileRegisterViewState extends State<MobileRegisterView> {
   final TextEditingController _studentIdController = TextEditingController();
 
   @override
+  void initState() {
+    super.initState();
+    final bloc = context.read<AuthBloc>();
+
+    // Show the college that is already chosen (e.g. after going back)
+    _collegeController.text = bloc.state.college;
+
+    // Load the college list from Firebase (skipped when already loaded)
+    bloc.add(const CollegesRequested());
+  }
+
+  @override
   void dispose() {
     _nameController.dispose();
     _identifierController.dispose();
@@ -36,6 +49,20 @@ class _MobileRegisterViewState extends State<MobileRegisterView> {
     _collegeController.dispose();
     _studentIdController.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickCollege() async {
+    FocusScope.of(context).unfocus();
+    final bloc = context.read<AuthBloc>();
+
+    // Try again if the list could not be loaded earlier
+    bloc.add(const CollegesRequested()); 
+
+    final picked = await showCollegePickerSheet(
+      context,
+      selected: bloc.state.college,
+    );
+    if (picked != null) bloc.add(RegisterCollegeSelected(picked));
   }
 
   @override
@@ -48,34 +75,22 @@ class _MobileRegisterViewState extends State<MobileRegisterView> {
               p.status != c.status &&
               c.status == AuthStatus.otpSent &&
               c.flow == AuthFlow.register,
-
           listener: (context, state) => AuthNavigator.toOtp(context),
         ),
         // Email: account created -> next screen
-    BlocListener<AuthBloc, AuthState>(
-  listenWhen: (previous, current) {
-    final shouldNavigate =
-        previous.status != current.status &&
-        current.status == AuthStatus.authenticated &&
-        current.flow == AuthFlow.register &&
-        current.method == AuthMethod.email;
-
-    debugPrint(
-      '🔍 [Register Listener] '
-      'Status: ${previous.status} -> ${current.status}, '
-      'Flow: ${current.flow}, '
-      'Method: ${current.method}, '
-      'Navigate: $shouldNavigate',
-    );
-
-    return shouldNavigate;
-  },
-  listener: (context, state) {
-    debugPrint('✅ [Register Listener] Calling toHome()');
-
-    AuthNavigator.toHome(context);
-  },
-),
+        BlocListener<AuthBloc, AuthState>(
+          listenWhen: (p, c) =>
+              p.status != c.status &&
+              c.status == AuthStatus.authenticated &&
+              c.flow == AuthFlow.register &&
+              c.method == AuthMethod.email,
+          listener: (context, state) => AuthNavigator.toHome(context),
+        ),
+        // Keep the read-only college field in sync with the bloc
+        BlocListener<AuthBloc, AuthState>(
+          listenWhen: (p, c) => p.college != c.college,
+          listener: (context, state) => _collegeController.text = state.college,
+        ),
         // One-shot messages (Firebase errors)
         BlocListener<AuthBloc, AuthState>(
           listenWhen: (p, c) => c.message != null && p.message != c.message,
@@ -86,6 +101,7 @@ class _MobileRegisterViewState extends State<MobileRegisterView> {
         builder: (context, state) {
           final bloc = context.read<AuthBloc>();
           final isEmail = state.registerNeedsPassword;
+          final hasCollege = state.college.isNotEmpty;
 
           return AuthScaffold(
             child: Column(
@@ -125,7 +141,6 @@ class _MobileRegisterViewState extends State<MobileRegisterView> {
                   onChanged: (v) => bloc.add(RegisterIdentifierChanged(v)),
                 ),
                 // Email typed -> ask password + confirm
-                // (plain if, no animated resize -> no height exception)
                 if (isEmail) ...[
                   const SizedBox(height: 14),
                   AuthPasswordField(
@@ -147,21 +162,21 @@ class _MobileRegisterViewState extends State<MobileRegisterView> {
                   ),
                 ],
                 const SizedBox(height: 14),
-                // College is now a normal text field
+                // College = dropdown (list comes from Firebase)
                 AuthTextField(
                   label: 'College',
-                  hint: 'Enter your college name',
+                  hint: 'Select your college',
                   prefixIcon: Icons.school_outlined,
                   controller: _collegeController,
-                  keyboardType: TextInputType.text,
-                  textInputAction: TextInputAction.next,
-                  inputFormatters: [
-                    LengthLimitingTextInputFormatter(
-                      AuthConstants.collegeMaxLength,
-                    ),
-                  ],
+                  readOnly: true,
+                  onTap: _pickCollege,
+                  suffixIcon: hasCollege
+                      ? Icons.check_circle_rounded
+                      : Icons.keyboard_arrow_down_rounded,
+                  suffixIconColor: hasCollege
+                      ? AppPalette.successColor
+                      : AppPalette.authTextSecondaryColor,
                   errorText: state.collegeError,
-                  onChanged: (v) => bloc.add(RegisterCollegeChanged(v)),
                 ),
                 const SizedBox(height: 14),
                 AuthTextField(
@@ -186,6 +201,7 @@ class _MobileRegisterViewState extends State<MobileRegisterView> {
                   errorText: state.termsError,
                   onChanged: (v) => bloc.add(RegisterTermsToggled(v)),
                 ),
+                
                 const SizedBox(height: 20),
                 MediumButton(
                   text: isEmail ? 'Create Account' : 'Send OTP',
