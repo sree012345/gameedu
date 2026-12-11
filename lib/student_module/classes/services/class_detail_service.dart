@@ -14,18 +14,17 @@ class ClassDetailFailure implements Exception {
   String toString() => message;
 }
 
-/// Lessons of a class, their materials / assignments and the user's progress.
+/// Lessons of a class, their materials / assignment and the user's progress.
 ///
 ///  * lessons   : `${env}_classes/{classId}/lessons/{lessonId}`
-///                  (+ optional array field `materials`)
-///  * questions : `${env}_classes/{classId}/lessons/{lessonId}/questions/{id}`
+///                  (+ array field `materials`, map field `assignment`)
 ///  * progress  : `${env}_users/{uid}/class_progress/{classId}`
 ///      {
 ///        userId, classId,
 ///        completedLessonIds: [lessonId, ...],          // video watched
 ///        completedAt: { lessonId: <timestamp> },
-///        assignments: {                                // assignment marks
-///          lessonId: { score, total, percent, answers: {qId: index}, submittedAt }
+///        assignments: {                                // submitted assignments
+///          lessonId: { submitted: true, submittedAt }
 ///        },
 ///        updatedAt
 ///      }
@@ -38,7 +37,6 @@ class ClassDetailService {
   final FirebaseFirestore _firestore;
 
   static const String _lessonsCollection = 'lessons';
-  static const String _questionsCollection = 'questions';
   static const String _progressCollection = 'class_progress';
 
   /// The logged-in user. Progress is always saved under this user's uid.
@@ -74,6 +72,7 @@ class ClassDetailService {
   // ───────────────────────── lessons ─────────────────────────
 
   /// Lessons sorted by `order` (missing order goes last).
+  /// Each lesson already carries its `assignment` (see [Lesson.assignment]).
   Future<List<Lesson>> fetchLessons(String classId) async {
     try {
       final snapshot = await _firestore
@@ -93,49 +92,7 @@ class ClassDetailService {
     }
   }
 
-  // ───────────────────────── assignments ─────────────────────────
-
-  /// Valid questions of one lesson, sorted by `order`.
-  Future<List<AssignmentQuestion>> fetchQuestions(
-    String classId,
-    String lessonId,
-  ) async {
-    try {
-      final snapshot = await _lessonDoc(
-        classId,
-        lessonId,
-      ).collection(_questionsCollection).get();
-
-      final questions = snapshot.docs
-          .map(AssignmentQuestion.fromDoc)
-          .where((q) => q.isValid)
-          .toList()
-        ..sort((a, b) {
-          final byOrder = a.order.compareTo(b.order);
-          return byOrder != 0 ? byOrder : a.id.compareTo(b.id);
-        });
-      return questions;
-    } on FirebaseException catch (e) {
-      throw _map(e, 'Could not load the assignment');
-    }
-  }
-
-  /// How many valid questions each lesson has (lessonId -> count).
-  /// Used to know which lessons need an assignment before the next one opens.
-  Future<Map<String, int>> fetchAssignmentCounts(
-    String classId,
-    List<Lesson> lessons,
-  ) async {
-    final entries = await Future.wait(
-      lessons.map((lesson) async {
-        final questions = await fetchQuestions(classId, lesson.id);
-        return MapEntry(lesson.id, questions.length);
-      }),
-    );
-    return Map<String, int>.fromEntries(entries);
-  }
-
-  /// Materials (from the lesson doc) + assignment questions of one lesson.
+  /// Study materials of one lesson (from the lesson doc).
   Future<LessonExtras> fetchLessonExtras(
     String classId,
     String lessonId,
@@ -161,8 +118,7 @@ class ClassDetailService {
       throw _map(e, 'Could not load this class');
     }
 
-    final questions = await fetchQuestions(classId, lessonId);
-    return LessonExtras(materials: materials, questions: questions);
+    return LessonExtras(materials: materials);
   }
 
   // ───────────────────────── progress ─────────────────────────
@@ -182,19 +138,19 @@ class ClassDetailService {
           ? list.map((e) => e.toString()).toSet()
           : <String>{};
 
-      final results = <String, AssignmentResult>{};
-      final rawResults = data['assignments'];
-      if (rawResults is Map) {
-        rawResults.forEach((key, value) {
+      final submissions = <String, AssignmentSubmission>{};
+      final rawSubs = data['assignments'];
+      if (rawSubs is Map) {
+        rawSubs.forEach((key, value) {
           if (value is Map) {
-            results[key.toString()] = AssignmentResult.fromMap(
+            submissions[key.toString()] = AssignmentSubmission.fromMap(
               Map<String, dynamic>.from(value),
             );
           }
         });
       }
 
-      return ClassProgress(completedIds: completed, results: results);
+      return ClassProgress(completedIds: completed, submissions: submissions);
     } on FirebaseException catch (e) {
       throw _map(e, 'Could not load your progress');
     }
@@ -218,19 +174,15 @@ class ClassDetailService {
     }
   }
 
-  /// Saves the assignment marks + answers for the logged-in user.
-  Future<void> saveAssignmentResult(
-    String classId,
-    String lessonId,
-    AssignmentResult result,
-  ) async {
+  /// Marks the lesson assignment as submitted for the logged-in user.
+  Future<void> submitAssignment(String classId, String lessonId) async {
     final user = _requireUser();
 
     try {
       await _progressDoc(user.uid, classId).set({
         'userId': user.uid,
         'classId': classId,
-        'assignments': {lessonId: result.toMap()},
+        'assignments': {lessonId: const AssignmentSubmission().toMap()},
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
     } on FirebaseException catch (e) {

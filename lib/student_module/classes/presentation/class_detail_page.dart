@@ -72,7 +72,6 @@ class _ClassDetailView extends StatelessWidget {
           lesson: lesson,
           number: index + 1,
           videoDone: state.completedIds.contains(lesson.id),
-          result: state.userProgress.results[lesson.id],
         ),
       ),
     );
@@ -319,7 +318,8 @@ class _ClassesSection extends StatelessWidget {
                   done: state.isLessonDone(state.lessons[i]),
                   videoDone: state.completedIds.contains(state.lessons[i].id),
                   hasAssignment: state.hasAssignment(state.lessons[i]),
-                  result: state.userProgress.results[state.lessons[i].id],
+                  submission:
+                      state.userProgress.submissions[state.lessons[i].id],
                   onOpen: () => onOpen(i),
                 ),
             ],
@@ -367,7 +367,7 @@ class _ClassTile extends StatelessWidget {
     required this.done,
     required this.videoDone,
     required this.hasAssignment,
-    required this.result,
+    required this.submission,
     required this.onOpen,
   });
 
@@ -376,7 +376,7 @@ class _ClassTile extends StatelessWidget {
   final bool done;
   final bool videoDone;
   final bool hasAssignment;
-  final AssignmentResult? result;
+  final AssignmentSubmission? submission;
   final VoidCallback onOpen;
 
   @override
@@ -391,8 +391,8 @@ class _ClassTile extends StatelessWidget {
         : courseThumbnailKey;
 
     final String? progressText;
-    if (result != null) {
-      progressText = 'Completed · Score ${result!.score}/${result!.total}';
+    if (done && submission != null) {
+      progressText = 'Completed · Assignment submitted';
     } else if (done) {
       progressText = 'Completed';
     } else if (assignmentPending) {

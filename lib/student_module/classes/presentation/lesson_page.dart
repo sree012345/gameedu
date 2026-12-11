@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:game_edu/common/theme/app_palette.dart';
 import 'package:game_edu/init_dependencies.dart';
-import 'package:game_edu/student_module/classes/models/lesson_model.dart';
 import 'package:game_edu/student_module/classes/presentation/widgets/file_assignment_page.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -29,7 +28,6 @@ class LessonPage extends StatelessWidget {
     required this.lesson,
     required this.number,
     required this.videoDone,
-    required this.result,
     this.thumbnailKey,
   });
 
@@ -37,7 +35,6 @@ class LessonPage extends StatelessWidget {
   final Lesson lesson;
   final int number;
   final bool videoDone;
-  final AssignmentResult? result;
   final String? thumbnailKey;
 
   @override
@@ -51,7 +48,6 @@ class LessonPage extends StatelessWidget {
             lessonId: lesson.id,
             videoIds: lesson.playlist.map((v) => v.id).toList(),
             videoDone: videoDone,
-            result: result,
           )..add(const LessonStarted()),
         ),
         BlocProvider<SubmissionBloc>(
@@ -102,14 +98,14 @@ class _LessonView extends StatelessWidget {
     );
   }
 
-  void _openAssignment(BuildContext context) {
+  void _openAssignment(BuildContext context, LessonAssignmentFile assignment) {
     final bloc = context.read<SubmissionBloc>();
 
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => BlocProvider<SubmissionBloc>.value(
           value: bloc,
-          child: FileAssignmentPage(assignment: lesson.assignment!),
+          child: FileAssignmentPage(assignment: assignment),
         ),
       ),
     );
@@ -118,6 +114,9 @@ class _LessonView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final videos = lesson.playlist;
+
+    // Only an assignment the teacher turned on (isActive == true).
+    final assignment = lesson.activeAssignment;
 
     return BlocListener<LessonBloc, LessonState>(
       listenWhen: (p, c) => c.message != null && p.message != c.message,
@@ -211,7 +210,7 @@ class _LessonView extends StatelessWidget {
                             const SizedBox(height: 10),
                             const LessonSectionTitle(title: 'Assignment'),
                             const SizedBox(height: 10),
-                            if (lesson.assignment == null)
+                            if (assignment == null)
                               const LessonInfoCard(
                                 icon: Icons.assignment_outlined,
                                 title: 'No assignment added yet',
@@ -227,7 +226,8 @@ class _LessonView extends StatelessWidget {
                               LessonPrimaryButton(
                                 label: 'View Assignment',
                                 enabled: true,
-                                onTap: () => _openAssignment(context),
+                                onTap: () =>
+                                    _openAssignment(context, assignment),
                                 trailingIcon: Icons.arrow_forward_rounded,
                               ),
                             ],

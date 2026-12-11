@@ -180,106 +180,93 @@ class FirebaseAuthService {
   // ─────────────────────────────────────
   // Save User Profile
   // ─────────────────────────────────────
+Future<void> saveUserProfile({
+  required String uid,
+  required String fullName,
+  required String college,
+  required String collegeId,
+  required String collegeCode,
+  required String studentId,
+  String? email,
+  String? phone,
+}) async {
+  try {
+    debugPrint('===== SAVE PROFILE START =====');
+    debugPrint('COLLECTION= "${ServerConfig.usersCollection}"');
+    debugPrint('PARAM UID = "$uid"');
+    debugPrint('AUTH UID  = "${_auth.currentUser?.uid}"');
 
-  Future<void> saveUserProfile({
-    required String uid,
-    required String fullName,
-    required String college,
-    required String collegeId,
-    required String collegeCode,
-    required String studentId,
-    String? email,
-    String? phone,
-  }) async {
-    try {
-      debugPrint(
-        '========== FIRESTORE SAVE START ==========',
-      );
-
-      debugPrint(
-        'Collection: ${ServerConfig.usersCollection}',
-      );
-
-      // Validate selected college details.
-      if (college.trim().isEmpty ||
-          collegeId.trim().isEmpty ||
-          collegeCode.trim().isEmpty) {
-        throw const AuthFailure(
-          'Please select a valid college',
-          code: 'invalid-college',
-        );
-      }
-
-      // Validate authenticated user.
-      if (_auth.currentUser?.uid != uid) {
-        throw const AuthFailure(
-          'Please sign in again',
-          code: 'unauthenticated',
-        );
-      }
-
-      final userRef = _firestore
-          .collection(ServerConfig.usersCollection)
-          .doc(uid);
-
-      final data = <String, dynamic>{
-        'fullName': fullName.trim(),
-
-        // College details using CollegeModel keys.
-        'college': <String, dynamic>{
-          'id': collegeId.trim(),
-          'name': college.trim(),
-          'code': collegeCode.trim(),
-        },
-
-        'studentId': studentId.trim(),
-        'email': email?.trim(),
-        'phone': phone?.trim(),
-        'updatedAt': FieldValue.serverTimestamp(),
-        'onboardingCompleted': false,
-      };
-      await _firestore.runTransaction((transaction) async {
-        final snapshot = await transaction.get(userRef);
-
-        final profileData = <String, dynamic>{
-          ...data,
-        };
-
-        // Set registration fields only for new users. An existing faculty,
-        // HOD or admin document keeps its own role.
-        if (!snapshot.exists) {
-          profileData['createdAt'] = FieldValue.serverTimestamp();
-          profileData['onboardingCompleted'] = false;
-          profileData['role'] = UserModel.studentRole; // default: 'student'
-          profileData['isActive'] = true;
-        }
-
-        transaction.set(
-          userRef,
-          profileData,
-          SetOptions(merge: true),
-        );
-      });
-
-      debugPrint(
-        'Firestore user saved successfully',
-      );
-    } on FirebaseException catch (e) {
-      debugPrint(
-        'Firestore error code: ${e.code}',
-      );
-
-      debugPrint(
-        'Firestore error message: ${e.message}',
-      );
-
-      throw AuthFailure(
-        'Could not save your profile',
-        code: e.code,
-      );
+    if (college.trim().isEmpty ||
+        collegeId.trim().isEmpty ||
+        collegeCode.trim().isEmpty) {
+      throw const AuthFailure('Please select a valid college',
+          code: 'invalid-college');
     }
-  }
 
+    if (_auth.currentUser?.uid != uid) {
+      throw const AuthFailure('Please sign in again',
+          code: 'unauthenticated');
+    }
+
+    final userRef =
+        _firestore.collection(ServerConfig.usersCollection).doc(uid);
+    debugPrint('PATH      = ${userRef.path}');
+
+    // Safe fields only. No role / isActive / onboardingCompleted here.
+    final data = <String, dynamic>{
+      'fullName': fullName.trim(),
+      'college': <String, dynamic>{
+        'id': collegeId.trim(),
+        'name': college.trim(),
+        'code': collegeCode.trim(),
+      },
+      'studentId': studentId.trim(),
+      'email': email?.trim(),
+      'phone': phone?.trim(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    };
+
+    await _firestore.runTransaction((transaction) async {
+      final snapshot = await transaction.get(userRef);
+      final existing = snapshot.data() ?? <String, dynamic>{};
+      debugPrint('EXISTS    = ${snapshot.exists}');
+      debugPrint('EXISTING  = $existing');
+
+      // A document with only pushToken (no role) is still a new profile.
+      final isNewProfile = !existing.containsKey('role');
+
+      if (isNewProfile) {
+        final newData = <String, dynamic>{
+          ...data,
+          if (!snapshot.exists) 'createdAt': FieldValue.serverTimestamp(),
+          if (!existing.containsKey('onboardingCompleted'))
+            'onboardingCompleted': false,
+          'role': UserModel.studentRole,
+          'isActive': true, 
+        };
+        debugPrint('BRANCH    = CREATE, keys = ${newData.keys.toList()}');
+        transaction.set(userRef, newData, SetOptions(merge: true));
+        return;
+      }
+
+      final update = <String, dynamic>{...data};
+
+      if ((existing['role'] ?? '').toString().toLowerCase() == 'faculty') {
+        update.remove('college');
+      }
+
+      debugPrint('BRANCH    = UPDATE, keys = ${update.keys.toList()}');
+      transaction.update(userRef, update);
+    });
+
+    debugPrint('===== SAVE PROFILE SUCCESS =====');
+  } on FirebaseException catch (e) {
+    debugPrint('===== SAVE PROFILE FAILED =====');
+    debugPrint('CODE    = ${e.code}');
+    debugPrint('MESSAGE = ${e.message}');
+    throw AuthFailure('Could not save your profile', code: e.code);
+  }
+}
   // ─────────────────────────────────────
   // Fetch Colleges
   // ─────────────────────────────────────
