@@ -43,14 +43,11 @@ class ClassesService {
 
       // New college map structure.
       if (college is Map) {
-        return (college['code'] ?? '')
-            .toString()
-            .trim();
+        return (college['code'] ?? '').toString().trim();
       }
 
       // Support old documents with collegeCode.
-      final collegeCode =
-          (data['collegeCode'] ?? '').toString().trim();
+      final collegeCode = (data['collegeCode'] ?? '').toString().trim();
 
       if (collegeCode.isNotEmpty) {
         return collegeCode;
@@ -72,6 +69,8 @@ class ClassesService {
   // Fetch classes
   // ─────────────────────────────────────
 
+  /// Only ACTIVE classes (`isActive == true`), oldest start date first.
+  /// A class without the `isActive` field, or with `false`, is hidden.
   Future<List<ClassItem>> fetchClasses() async {
     final user = _auth.currentUser;
 
@@ -82,9 +81,7 @@ class ClassesService {
       );
     }
 
-    final collegeCode = await _getUserCollegeCode(
-      user.uid,
-    );
+    final collegeCode = await _getUserCollegeCode(user.uid);
 
     try {
       final snapshot = await _firestore
@@ -94,6 +91,9 @@ class ClassesService {
       final items = <ClassItem>[];
 
       for (final doc in snapshot.docs) {
+        // Only classes the admin turned on.
+        if (doc.data()['isActive'] != true) continue;
+
         final item = ClassItem.tryFromDoc(doc);
 
         if (item == null) continue;
@@ -104,27 +104,24 @@ class ClassesService {
         }
       }
 
-      // Sort classes by starting date.
-      items.sort(
-        (a, b) => a.startsAt.compareTo(b.startsAt),
-      );
+      // Ascending: earliest start first, then by title.
+      items.sort((a, b) {
+        final byStart = a.startsAt.compareTo(b.startsAt);
+        return byStart != 0 ? byStart : a.title.compareTo(b.title);
+      });
 
       return items;
     } on FirebaseException catch (e) {
       final message = switch (e.code) {
-        'permission-denied' =>
-          'You do not have permission to view classes',
+        'permission-denied' => 'You do not have permission to view classes',
 
-        'unavailable' || 'network-request-failed' =>
-          'No internet connection',
+        'unavailable' ||
+        'network-request-failed' => 'No internet connection',
 
         _ => 'Could not load classes',
       };
 
-      throw ClassesFailure(
-        message,
-        code: e.code,
-      );
+      throw ClassesFailure(message, code: e.code);
     }
   }
 
@@ -135,13 +132,11 @@ class ClassesService {
   Future<List<ClassItem>> fetchMyClasses() async {
     final classes = await fetchClasses();
 
-    return classes
-        .where((item) => item.isCollegeClass)
-        .toList();
+    return classes.where((item) => item.isCollegeClass).toList();
   }
 
   // ─────────────────────────────────────
-  // NEW: ids of the classes this student registered for
+  // Ids of the classes this student registered for
   // ─────────────────────────────────────
 
   Future<Set<String>> fetchRegisteredClassIds() async {
@@ -165,7 +160,7 @@ class ClassesService {
   }
 
   // ─────────────────────────────────────
-  // NEW: register for a class
+  // Register for a class
   // One document per student per class: {classId}_{uid}
   // ─────────────────────────────────────
 
@@ -191,12 +186,15 @@ class ClassesService {
           ? Map<String, dynamic>.from(collegeField)
           : <String, dynamic>{};
 
-      final collegeCode = (collegeMap['code'] ?? data['collegeCode'] ??
-              (collegeField is String ? collegeField : ''))
+      final collegeCode =
+          (collegeMap['code'] ??
+                  data['collegeCode'] ??
+                  (collegeField is String ? collegeField : ''))
+              .toString()
+              .trim();
+      final collegeId = (collegeMap['id'] ?? data['collegeId'] ?? '')
           .toString()
           .trim();
-      final collegeId =
-          (collegeMap['id'] ?? data['collegeId'] ?? '').toString().trim();
 
       // General classes + the student's own college classes only.
       if (!item.isVisibleTo(collegeCode)) {
@@ -231,7 +229,7 @@ class ClassesService {
     } on ClassesFailure {
       rethrow;
     } on FirebaseException catch (e) {
-      throw ClassesFailure( 
+      throw ClassesFailure(
         e.code == 'permission-denied'
             ? 'You do not have permission to register'
             : 'Could not register. Please try again.',

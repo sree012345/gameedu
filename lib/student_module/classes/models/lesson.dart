@@ -75,9 +75,18 @@ class LessonVideo extends Equatable {
 /// The assignment of a lesson.
 ///
 /// Stored in the lesson doc as a map field `assignment`:
-///   { title: "Class Assignment", instructions: "Design a track...",
-///     dueDate: <>, url: "https://....pdf", type: "pdf" }
+///   {
+///     title: "Class Assignment",
+///     instructions: "Design a track...",
+///     dueDate: <Timestamp>,
+///     url: "https://....pdf",
+///     type: "pdf" | "doc" | "link",
+///     isActive: true,
+///     createdAt, updatedAt, createdBy   // ignored by the app
+///   }
 /// `url` can also be a Firebase Storage path or gs:// link.
+///
+/// Students only see the assignment when [isActive] is true.
 class LessonAssignmentFile extends Equatable {
   const LessonAssignmentFile({
     required this.title,
@@ -85,6 +94,7 @@ class LessonAssignmentFile extends Equatable {
     required this.type,
     this.instructions = '',
     this.dueDate,
+    this.isActive = false,
   });
 
   final String title;
@@ -95,8 +105,14 @@ class LessonAssignmentFile extends Equatable {
   final String instructions;
   final DateTime? dueDate;
 
+  /// Turned on by the teacher. false = hidden from students.
+  final bool isActive;
+
   bool get hasFile => url.trim().isNotEmpty;
   bool get isValid => hasFile || instructions.isNotEmpty;
+
+  /// true when the due date has passed.
+  bool get isOverdue => dueDate != null && DateTime.now().isAfter(dueDate!);
 
   static String _guessType(String url) {
     final path = url.toLowerCase().split('?').first;
@@ -116,11 +132,19 @@ class LessonAssignmentFile extends Equatable {
       type: type.isEmpty ? _guessType(url) : type,
       instructions: _text(map['instructions']),
       dueDate: _date(map['dueDate']),
+      isActive: map['isActive'] == true,
     );
   }
 
   @override
-  List<Object?> get props => [title, url, type, instructions, dueDate];
+  List<Object?> get props => [
+    title,
+    url,
+    type,
+    instructions,
+    dueDate,
+    isActive,
+  ];
 }
 
 /// One lesson (class page) of a course:
@@ -169,6 +193,7 @@ class Lesson extends Equatable {
   final String meetLink;
 
   /// The assignment (Firestore map field `assignment`).
+  /// May be inactive. Use [activeAssignment] for what students should see.
   final LessonAssignmentFile? assignment;
 
   /// true when both start and end time are set.
@@ -212,7 +237,11 @@ class Lesson extends Equatable {
         Map<String, dynamic>.from(rawAssignment),
       );
     } else if (rawAssignment is String && rawAssignment.trim().isNotEmpty) {
-      assignment = LessonAssignmentFile.fromMap({'url': rawAssignment});
+      // Old data: just a url string, no flag -> treat as active.
+      assignment = LessonAssignmentFile.fromMap({
+        'url': rawAssignment,
+        'isActive': true,
+      });
     }
     if (assignment != null && !assignment.isValid) assignment = null;
 
@@ -249,6 +278,14 @@ class Lesson extends Equatable {
   }
 
   bool get hasVideo => playlist.isNotEmpty;
+
+  /// The assignment only when the teacher turned it on (isActive == true).
+  LessonAssignmentFile? get activeAssignment {
+    final a = assignment;
+    return (a != null && a.isActive) ? a : null;
+  }
+
+  bool get hasAssignment => activeAssignment != null;
 
   @override
   List<Object?> get props => [

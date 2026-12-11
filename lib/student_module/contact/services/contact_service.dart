@@ -46,6 +46,8 @@ class ContactService {
             'subject': subject.trim(),
             'message': message.trim(),
             'createdAt': FieldValue.serverTimestamp(),
+            'phone':user.phoneNumber??'',
+            'status':'open'
           })
           // without internet Firestore would wait forever
           .timeout(const Duration(seconds: 15));

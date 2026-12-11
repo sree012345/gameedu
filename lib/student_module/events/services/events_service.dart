@@ -30,7 +30,7 @@ class EventsPage {
 /// Events + the user's registrations.
 ///
 ///  * events        : `${env}_events/{eventId}`
-///      ... + searchKeywords (List<String>, see EventItem.buildSearchKeywords)
+///      isActive (bool), isDeleted (bool), eventDate, registrationEndsAt ...
 ///  * registrations : `${env}_event_registrations/{uid}_{eventId}`
 ///      userId, eventId, eventTitle, fullName, email, phone, college,
 ///      studentId, registeredAt
@@ -53,100 +53,93 @@ class EventsService {
     return user;
   }
 
-  /// One page of upcoming events, soonest first (past events are hidden).
+  /// One page of events (past + present + upcoming), ascending by eventDate.
   ///
-  /// [query] searches the collection: events having a word that STARTS WITH
-  /// the first word typed (title / venue / category).
+  /// Only events with isActive == true and isDeleted == false are returned,
+  /// both for the normal list AND for search.
+  ///
+  /// [query] searches title / venue / category / description / eligibility.
+  /// Every word typed must appear somewhere in that text.
   ///
   /// Needs a composite index on the events collection:
-  ///   searchKeywords (Array contains) + eventDate (Ascending)
-  /// (the debug console prints a link that creates it on the first search).
-Future<EventsPage> fetchEventsPage({
-  String query = '',
-  DocumentSnapshot<Map<String, dynamic>>? startAfter,
-  int limit = 10,
-}) async {
-  try {
-    final searchQuery = query.trim().toLowerCase();
+  ///   isActive (Ascending) + isDeleted (Ascending) + eventDate (Ascending)
+  /// (the debug console prints a link that creates it on the first run).
+  Future<EventsPage> fetchEventsPage({
+    String query = '',
+    DocumentSnapshot<Map<String, dynamic>>? startAfter,
+    int limit = 10,
+  }) async {
+    try {
+      final searchQuery = query.trim().toLowerCase();
 
-    Query<Map<String, dynamic>> firestoreQuery = _firestore
-        .collection(ServerConfig.eventsCollection)
-        .where(
-          'eventDate',
-          isGreaterThanOrEqualTo: Timestamp.now(),
-        )
-        .orderBy('eventDate');
+      // Base query: used by BOTH normal listing and search.
+      // No date filter, so past events are included too.
+      Query<Map<String, dynamic>> firestoreQuery = _firestore
+          .collection(ServerConfig.eventsCollection)
+          .where('isActive', isEqualTo: true)
+          .where('isDeleted', isEqualTo: false)
+          .orderBy('eventDate', descending: false);
 
-    // Search across all upcoming events.
-    if (searchQuery.isNotEmpty) {
-      final snapshot = await firestoreQuery.get();
+      // ---------- SEARCH ----------
+      if (searchQuery.isNotEmpty) {
+        final snapshot = await firestoreQuery.get();
 
-      final keywords = searchQuery
-          .split(RegExp(r'\s+'))
-          .where((word) => word.isNotEmpty)
-          .toList();
+        final keywords = searchQuery
+            .split(RegExp(r'\s+'))
+            .where((word) => word.isNotEmpty)
+            .toList();
+
+        final events = <EventItem>[];
+
+        for (final doc in snapshot.docs) {
+          final event = EventItem.tryFromDoc(doc);
+          if (event == null) continue;
+
+          final searchableText = [
+            event.title,
+            event.venue,
+            event.category,
+            event.description,
+            event.eligibility,
+          ].join(' ').toLowerCase();
+
+          final matches = keywords.every(
+            (keyword) => searchableText.contains(keyword),
+          );
+
+          if (matches) {
+            events.add(event);
+          }
+        }
+
+        return EventsPage(items: events, lastDoc: null, hasMore: false);
+      }
+
+      // ---------- NORMAL LISTING WITH PAGINATION ----------
+      if (startAfter != null) {
+        firestoreQuery = firestoreQuery.startAfterDocument(startAfter);
+      }
+
+      final snapshot = await firestoreQuery.limit(limit).get();
 
       final events = <EventItem>[];
-
       for (final doc in snapshot.docs) {
         final event = EventItem.tryFromDoc(doc);
-
-        if (event == null) continue;
-
-        final searchableText = [
-          event.title,
-          event.venue,
-          event.category,
-          event.description,
-          event.eligibility,
-        ].join(' ').toLowerCase();
-
-        final matches = keywords.every(
-          (keyword) => searchableText.contains(keyword),
-        );
-
-        if (matches) {
+        if (event != null) {
           events.add(event);
         }
       }
 
       return EventsPage(
         items: events,
-        lastDoc: null,
-        hasMore: false,
+        lastDoc: snapshot.docs.isEmpty ? null : snapshot.docs.last,
+        hasMore: snapshot.docs.length == limit,
       );
+    } on FirebaseException catch (e) {
+      throw _map(e, 'Could not load events');
     }
-
-    // Normal listing with pagination.
-    if (startAfter != null) {
-      firestoreQuery = firestoreQuery.startAfterDocument(
-        startAfter,
-      );
-    }
-
-    final snapshot = await firestoreQuery.limit(limit).get();
-
-    final events = <EventItem>[];
-
-    for (final doc in snapshot.docs) {
-      final event = EventItem.tryFromDoc(doc);
-
-      if (event != null) {
-        events.add(event);
-      }
-    }
-
-    return EventsPage(
-      items: events,
-      lastDoc: snapshot.docs.isEmpty
-          ? null
-          : snapshot.docs.last,
-      hasMore: snapshot.docs.length == limit,
-    );
-  } on FirebaseException catch (e) {
-    throw _map(e, 'Could not load events');
   }
-}
+
   /// Ids of the events the logged-in user already registered for.
   Future<Set<String>> fetchRegisteredEventIds() async {
     final user = _requireUser();
@@ -217,31 +210,6 @@ Future<EventsPage> fetchEventsPage({
         );
       }
       throw _map(e, 'Could not register for this event');
-    }
-  }
-
-  /// ONE-TIME helper: adds `searchKeywords` to events that were created
-  /// before search existed. Call it once (e.g. from a debug button), then
-  /// delete the call. Needs write permission on the events collection.
-  Future<void> backfillSearchKeywords() async {
-    final snap = await _firestore
-        .collection(ServerConfig.eventsCollection)
-        .get();
-
-    // Batches are limited to 500 writes.
-    for (var i = 0; i < snap.docs.length; i += 400) {
-      final batch = _firestore.batch();
-      for (final doc in snap.docs.skip(i).take(400)) {
-        final d = doc.data();
-        batch.update(doc.reference, {
-          'searchKeywords': EventItem.buildSearchKeywords([
-            (d['title'] ?? '').toString(),
-            (d['venue'] ?? '').toString(),
-            (d['category'] ?? '').toString(),
-          ]),
-        });
-      }
-      await batch.commit();
     }
   }
 

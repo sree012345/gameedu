@@ -9,7 +9,7 @@ part 'class_detail_event.dart';
 part 'class_detail_state.dart';
 
 /// Class detail page: the list of classes (lessons) + the user's progress.
-/// Playing the video / doing the assignment is handled by [LessonBloc].
+/// Playing the video / submitting the assignment is handled by [LessonBloc].
 class ClassDetailBloc extends Bloc<ClassDetailEvent, ClassDetailState> {
   ClassDetailBloc({
     required ClassDetailService service,
@@ -27,25 +27,20 @@ class ClassDetailBloc extends Bloc<ClassDetailEvent, ClassDetailState> {
   Future<void> _onStarted(
     ClassDetailStarted event,
     Emitter<ClassDetailState> emit,
-  ) async {
+  ) async { 
     emit(state.copyWith(status: ClassDetailStatus.loading, clearError: true));
 
     try {
+      // Lessons already include their assignment (isActive is checked later).
       final lessons = await _service.fetchLessons(_classId);
-
-      // Progress + "which lessons have an assignment" together
-      final results = await Future.wait<Object>([
-        _service.fetchProgress(_classId),
-        _service.fetchAssignmentCounts(_classId, lessons),
-      ]);
+      final progress = await _service.fetchProgress(_classId);
       if (emit.isDone) return;
 
       emit(
         state.copyWith(
           status: ClassDetailStatus.loaded,
           lessons: lessons,
-          userProgress: results[0] as ClassProgress,
-          assignmentCounts: results[1] as Map<String, int>,
+          userProgress: progress,
         ),
       );
     } on ClassDetailFailure catch (e) {
@@ -55,7 +50,7 @@ class ClassDetailBloc extends Bloc<ClassDetailEvent, ClassDetailState> {
   }
 
   /// Called when the user comes back from a class page: re-reads progress
-  /// quietly (no loader) so ticks, scores and unlocks are up to date.
+  /// quietly (no loader) so ticks, submissions and unlocks are up to date.
   Future<void> _onRefreshed(
     ClassDetailRefreshed event,
     Emitter<ClassDetailState> emit,
